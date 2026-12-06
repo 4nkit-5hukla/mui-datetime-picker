@@ -44,14 +44,19 @@ export function PickersActionBar({
   return (
     <Stack
       direction="row"
-      justifyContent="flex-end"
       spacing={1}
       className={joinPickerClasses(
         pickersClasses.actionBar,
         classes?.actionBar,
         className
       )}
-      sx={{ px: 2, py: 1, borderTop: 1, borderColor: "divider" }}
+      sx={{
+        px: 2,
+        py: 1,
+        borderTop: 1,
+        borderColor: "divider",
+        justifyContent: "flex-end",
+      }}
     >
       {actions.map((action) => {
         if (action === "clear") {
@@ -127,12 +132,12 @@ export function PickersToolbar({
       </Typography>
       <Typography
         variant="h6"
-        fontWeight={600}
         noWrap
         className={joinPickerClasses(
           pickersClasses.toolbarTitle,
           classes?.toolbarTitle
         )}
+        sx={{ fontWeight: 600 }}
       >
         {formattedValue || "—"}
       </Typography>
@@ -164,7 +169,6 @@ export function PickersShortcuts<TValue = any>({
       <Stack
         direction="row"
         spacing={0.75}
-        flexWrap="wrap"
         className={joinPickerClasses(
           pickersClasses.shortcuts,
           classes?.shortcuts,
@@ -172,6 +176,7 @@ export function PickersShortcuts<TValue = any>({
         )}
         sx={{
           p: 1.25,
+          flexWrap: "wrap",
           borderBottom: position === "top" ? 1 : 0,
           borderTop: position === "bottom" ? 1 : 0,
           borderColor: "divider",
@@ -213,7 +218,7 @@ export function PickersShortcuts<TValue = any>({
         >
           <ListItemText
             primary={item.label}
-            primaryTypographyProps={{ variant: "body2" }}
+            slotProps={{ primary: { variant: "body2" } }}
           />
         </ListItemButton>
       ))}

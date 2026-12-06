@@ -193,12 +193,12 @@ function makeMultiRangeField(
       <Stack
         direction={{ xs: "column", sm: "row" }}
         spacing={1.5}
-        alignItems={{ xs: "stretch", sm: "center" }}
         className={joinPickerClasses(
           pickersClasses.rangeField,
           props.classes?.rangeField,
           props.className
         )}
+        sx={{ alignItems: { xs: "stretch", sm: "center" } }}
       >
         <SegmentedField<TDate, any>
           {...(props as any)}

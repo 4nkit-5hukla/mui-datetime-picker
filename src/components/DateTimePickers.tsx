@@ -272,7 +272,10 @@ function createDateTimePicker(
             )}
           </Box>
         ) : (
-          <Stack direction={{ xs: "column", sm: "row" }} alignItems="flex-start">
+          <Stack
+            direction={{ xs: "column", sm: "row" }}
+            sx={{ alignItems: "flex-start" }}
+          >
             <DateCalendar
               value={displayMode === "static" ? draftValue : value}
               onChange={(d) => {

@@ -492,9 +492,14 @@ function createDateTimeRangePicker(
           />
           <Stack
             direction={{ xs: "column", sm: "row" }}
-            justifyContent="space-around"
             spacing={{ xs: 1.5, sm: 0 }}
-            sx={{ pb: 1, borderTop: 1, borderColor: "divider", pt: 1 }}
+            sx={{
+              pb: 1,
+              borderTop: 1,
+              borderColor: "divider",
+              pt: 1,
+              justifyContent: "space-around",
+            }}
           >
             <Box>
               <Typography variant="caption" color="text.secondary">

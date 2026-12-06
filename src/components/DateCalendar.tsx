@@ -325,13 +325,17 @@ export function DateCalendar<TDate = any>(inProps: DateCalendarProps<TDate>) {
       {/* Header */}
       <Stack
         direction="row"
-        alignItems="center"
-        justifyContent="space-between"
         className={joinPickerClasses(
           pickersClasses.calendarHeader,
           classes?.calendarHeader
         )}
-        sx={{ px: 2, pt: 1.5, pb: 1 }}
+        sx={{
+          px: 2,
+          pt: 1.5,
+          pb: 1,
+          alignItems: "center",
+          justifyContent: "space-between",
+        }}
       >
         <Button
           size="small"
@@ -430,7 +434,14 @@ export function DateCalendar<TDate = any>(inProps: DateCalendarProps<TDate>) {
       ) : (
         <Box sx={{ px: 1.5, pb: 1.5 }}>
           {/* Weekday labels */}
-          <Stack direction="row" alignItems="center" justifyContent="space-around" sx={{ mb: 0.5 }}>
+          <Stack
+            direction="row"
+            sx={{
+              mb: 0.5,
+              alignItems: "center",
+              justifyContent: "space-around",
+            }}
+          >
             {displayWeekNumber && (
               <Box sx={{ width: 26, textAlign: "center" }}>
                 <Typography variant="caption" color="text.secondary">
@@ -440,7 +451,11 @@ export function DateCalendar<TDate = any>(inProps: DateCalendarProps<TDate>) {
             )}
             {weekdays.map((wd, idx) => (
               <Box key={`${wd}-${idx}`} sx={{ width: 36, textAlign: "center" }}>
-                <Typography variant="caption" color="text.secondary" fontWeight={500}>
+                <Typography
+                  variant="caption"
+                  color="text.secondary"
+                  sx={{ fontWeight: 500 }}
+                >
                   {wd}
                 </Typography>
               </Box>
@@ -453,8 +468,7 @@ export function DateCalendar<TDate = any>(inProps: DateCalendarProps<TDate>) {
               <Stack
                 key={wIdx}
                 direction="row"
-                alignItems="center"
-                justifyContent="space-around"
+                sx={{ alignItems: "center", justifyContent: "space-around" }}
               >
                 {displayWeekNumber && (
                   <Box sx={{ width: 26, textAlign: "center" }}>

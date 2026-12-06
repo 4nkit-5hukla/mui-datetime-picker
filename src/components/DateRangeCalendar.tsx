@@ -133,9 +133,12 @@ export function DateRangeCalendar<TDate = any>(
           >
             <Stack
               direction="row"
-              alignItems="center"
-              justifyContent="space-between"
-              sx={{ mb: 1, px: 0.5 }}
+              sx={{
+                mb: 1,
+                px: 0.5,
+                alignItems: "center",
+                justifyContent: "space-between",
+              }}
             >
               {mIdx === 0 ? (
                 <IconButton
@@ -149,7 +152,7 @@ export function DateRangeCalendar<TDate = any>(
                 <Box sx={{ width: 28 }} />
               )}
 
-              <Typography variant="subtitle2" fontWeight={600}>
+              <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>
                 {adapter.format(monthDate, "MMMM YYYY")}
               </Typography>
 
@@ -168,8 +171,7 @@ export function DateRangeCalendar<TDate = any>(
 
             <Stack
               direction="row"
-              justifyContent="space-around"
-              sx={{ mb: 0.5 }}
+              sx={{ mb: 0.5, justifyContent: "space-around" }}
             >
               {weekdays.map((wd, idx) => (
                 <Box key={idx} sx={{ width: 36, textAlign: "center" }}>
@@ -185,7 +187,7 @@ export function DateRangeCalendar<TDate = any>(
                 <Stack
                   key={wIdx}
                   direction="row"
-                  justifyContent="space-around"
+                  sx={{ justifyContent: "space-around" }}
                 >
                   {week.map((day, dIdx) => {
                     const outside = !adapter.isSameMonth(day, monthDate);

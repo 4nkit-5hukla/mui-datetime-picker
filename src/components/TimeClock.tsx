@@ -178,11 +178,9 @@ export function TimeClock<TDate = any>(inProps: TimeClockProps<TDate>) {
       {/* Digital header & view switcher */}
       <Stack
         direction="row"
-        alignItems="center"
-        justifyContent="space-between"
-        sx={{ mb: 1.5 }}
+        sx={{ mb: 1.5, alignItems: "center", justifyContent: "space-between" }}
       >
-        <Stack direction="row" alignItems="baseline" spacing={0.5}>
+        <Stack direction="row" spacing={0.5} sx={{ alignItems: "baseline" }}>
           <Button
             size="small"
             onClick={() => setView("hours")}
@@ -418,7 +416,11 @@ export function TimeClock<TDate = any>(inProps: TimeClockProps<TDate>) {
 
       {/* Optional View Switcher */}
       {showViewSwitcher && views.length > 1 && (
-        <Stack direction="row" justifyContent="center" spacing={2} sx={{ mt: 1 }}>
+        <Stack
+          direction="row"
+          spacing={2}
+          sx={{ mt: 1, justifyContent: "center" }}
+        >
           <IconButton
             size="small"
             aria-label="Previous time view"
