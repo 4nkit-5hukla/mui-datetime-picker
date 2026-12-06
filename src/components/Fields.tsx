@@ -3,6 +3,7 @@ import { IconButton, InputAdornment, Stack, TextField, Typography } from "@mui/m
 import { useThemeProps } from "@mui/material/styles";
 import ClearIcon from "@mui/icons-material/Clear";
 import { usePickerAdapter } from "../context/LocalizationProvider";
+import { joinPickerClasses, pickersClasses } from "../engine/classes";
 import type {
   BaseFieldProps,
   DateRange,
@@ -189,9 +190,19 @@ function makeMultiRangeField(
     };
 
     return (
-      <Stack direction="row" spacing={1.5} alignItems="center">
+      <Stack
+        direction={{ xs: "column", sm: "row" }}
+        spacing={1.5}
+        alignItems={{ xs: "stretch", sm: "center" }}
+        className={joinPickerClasses(
+          pickersClasses.rangeField,
+          props.classes?.rangeField,
+          props.className
+        )}
+      >
         <SegmentedField<TDate, any>
           {...(props as any)}
+          className={undefined}
           label={props.label ? `${props.label} (${localeText.start})` : localeText.start}
           adapter={adapter}
           value={range[0]}
@@ -199,9 +210,15 @@ function makeMultiRangeField(
           validationError={startErr}
           onChange={(nextStart) => update([nextStart, range[1]])}
         />
-        <Typography color="text.secondary">–</Typography>
+        <Typography
+          color="text.secondary"
+          sx={{ display: { xs: "none", sm: "block" } }}
+        >
+          –
+        </Typography>
         <SegmentedField<TDate, any>
           {...(props as any)}
+          className={undefined}
           label={props.label ? `${props.label} (${localeText.end})` : localeText.end}
           adapter={adapter}
           value={range[1]}
@@ -277,7 +294,13 @@ function makeSingleRangeField(
         helperText={props.helperText}
         error={Boolean(props.error ?? (startErr || endErr))}
         sx={props.sx}
-        className={props.className}
+        className={joinPickerClasses(
+          pickersClasses.field,
+          pickersClasses.rangeField,
+          props.classes?.field,
+          props.classes?.rangeField,
+          props.className
+        )}
         value={formatted}
         onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
           const text = e.target.value;
@@ -316,6 +339,10 @@ function makeSingleRangeField(
                     <IconButton
                       size="small"
                       aria-label="Clear"
+                      className={joinPickerClasses(
+                        pickersClasses.clearButton,
+                        props.classes?.clearButton
+                      )}
                       onClick={() => {
                         setDraft(null);
                         const empty: DateRange<TDate> = [null, null];

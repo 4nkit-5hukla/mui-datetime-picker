@@ -23,6 +23,7 @@ import {
   TimeClock,
   TimeField,
   TimePicker,
+  pickersClasses,
 } from "../index";
 
 const meta: Meta<typeof DatePicker> = {
@@ -264,4 +265,42 @@ export const ThemeAndSlotsCustomization: Story = {
       </ThemeProvider>
     );
   },
+};
+
+export const ClassesCustomization: Story = {
+  render: () => (
+    <Box
+      sx={{
+        "& .brand-picker .MuiOutlinedInput-root": {
+          borderRadius: 3,
+        },
+        [`& .${pickersClasses.toolbar}`]: {
+          bgcolor: "secondary.main",
+        },
+        [`& .${pickersClasses.daySelected}`]: {
+          boxShadow: 2,
+        },
+      }}
+    >
+      <Stack spacing={2.5} maxWidth={360}>
+        <DatePicker
+          label="Custom MU-NI classes prop"
+          defaultValue={new Date(2026, 11, 6)}
+          classes={{
+            root: "brand-picker",
+            field: "brand-field",
+            openPickerButton: "brand-open-btn",
+          }}
+        />
+        <StaticDatePicker
+          defaultValue={new Date(2026, 11, 6)}
+          classes={{
+            layout: "brand-static-layout",
+            toolbar: "brand-static-toolbar",
+            day: "brand-static-day",
+          }}
+        />
+      </Stack>
+    </Box>
+  ),
 };

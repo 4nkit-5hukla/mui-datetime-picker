@@ -4,6 +4,7 @@ import { useThemeProps } from "@mui/material/styles";
 import DateRangeIcon from "@mui/icons-material/DateRange";
 import AccessTimeIcon from "@mui/icons-material/AccessTime";
 import { usePickerAdapter } from "../context/LocalizationProvider";
+import { joinPickerClasses, pickersClasses } from "../engine/classes";
 import type {
   DateRange,
   DateRangePickerProps,
@@ -121,6 +122,8 @@ function createDateRangePicker(
         toolbarTitle={localeText.dateRangePickerToolbarTitle}
         toolbarValue={toolbarVal}
         orientation={orientation}
+        className={props.className}
+        classes={props.classes}
         slots={slots}
         slotProps={slotProps}
         localeText={localeText}
@@ -133,9 +136,10 @@ function createDateRangePicker(
           }
         }}
         renderField={({ anchorRef, openPicker }) => (
-          <Box ref={anchorRef} sx={{ display: "inline-flex" }}>
+          <Box ref={anchorRef} sx={{ display: "inline-flex", maxWidth: "100%" }}>
             <FieldComp
               {...(props as any)}
+              className={undefined}
               value={value}
               onChange={(next: DateRange<TDate>) => commit(next)}
               endAdornment={
@@ -143,6 +147,10 @@ function createDateRangePicker(
                   <IconButton
                     size="small"
                     aria-label={localeText.openDatePickerDialogue}
+                    className={joinPickerClasses(
+                      pickersClasses.openPickerButton,
+                      props.classes?.openPickerButton
+                    )}
                     disabled={disabled || readOnly}
                     onClick={(e) => {
                       e.stopPropagation();
@@ -179,6 +187,7 @@ function createDateRangePicker(
           displayWeekNumber={displayWeekNumber}
           disabled={disabled}
           readOnly={readOnly}
+          classes={props.classes}
           adapter={props.adapter}
           dateAdapter={props.dateAdapter}
           locale={props.locale}
@@ -267,13 +276,16 @@ function createTimeRangePicker(
         defaultActions={["clear", "accept"]}
         toolbarTitle="Select time range"
         toolbarValue=""
+        className={props.className}
+        classes={props.classes}
         slots={slots}
         slotProps={slotProps}
         localeText={localeText}
         renderField={({ anchorRef, openPicker }) => (
-          <Box ref={anchorRef} sx={{ display: "inline-flex" }}>
+          <Box ref={anchorRef} sx={{ display: "inline-flex", maxWidth: "100%" }}>
             <FieldComp
               {...(props as any)}
+              className={undefined}
               value={value}
               onChange={(next: DateRange<TDate>) => commit(next)}
               endAdornment={
@@ -281,6 +293,10 @@ function createTimeRangePicker(
                   <IconButton
                     size="small"
                     aria-label={localeText.openTimePickerDialogue}
+                    className={joinPickerClasses(
+                      pickersClasses.openPickerButton,
+                      props.classes?.openPickerButton
+                    )}
                     disabled={disabled || readOnly}
                     onClick={(e) => {
                       e.stopPropagation();
@@ -295,7 +311,7 @@ function createTimeRangePicker(
           </Box>
         )}
       >
-        <Stack direction="row" spacing={2} sx={{ p: 1.5 }}>
+        <Stack direction={{ xs: "column", sm: "row" }} spacing={2} sx={{ p: 1.5 }}>
           <Box>
             <Typography variant="caption" color="text.secondary" sx={{ px: 1 }}>
               {localeText.start}
@@ -309,6 +325,7 @@ function createTimeRangePicker(
               }}
               views={views}
               ampm={is12h}
+              classes={props.classes}
               adapter={props.adapter}
               dateAdapter={props.dateAdapter}
               locale={props.locale}
@@ -328,6 +345,7 @@ function createTimeRangePicker(
               }}
               views={views}
               ampm={is12h}
+              classes={props.classes}
               adapter={props.adapter}
               dateAdapter={props.dateAdapter}
               locale={props.locale}
@@ -418,13 +436,16 @@ function createDateTimeRangePicker(
         defaultActions={["clear", "cancel", "accept"]}
         toolbarTitle="Select date & time range"
         toolbarValue=""
+        className={props.className}
+        classes={props.classes}
         slots={slots}
         slotProps={slotProps}
         localeText={localeText}
         renderField={({ anchorRef, openPicker }) => (
-          <Box ref={anchorRef} sx={{ display: "inline-flex" }}>
+          <Box ref={anchorRef} sx={{ display: "inline-flex", maxWidth: "100%" }}>
             <FieldComp
               {...(props as any)}
+              className={undefined}
               value={value}
               onChange={(next: DateRange<TDate>) => commit(next)}
               endAdornment={
@@ -432,6 +453,10 @@ function createDateTimeRangePicker(
                   <IconButton
                     size="small"
                     aria-label={localeText.openDatePickerDialogue}
+                    className={joinPickerClasses(
+                      pickersClasses.openPickerButton,
+                      props.classes?.openPickerButton
+                    )}
                     disabled={disabled || readOnly}
                     onClick={(e) => {
                       e.stopPropagation();
@@ -459,14 +484,16 @@ function createDateTimeRangePicker(
             disablePast={props.disablePast}
             disableFuture={props.disableFuture}
             shouldDisableDate={props.shouldDisableDate}
+            classes={props.classes}
             adapter={props.adapter}
             dateAdapter={props.dateAdapter}
             locale={props.locale}
             timezone={props.timezone}
           />
           <Stack
-            direction="row"
+            direction={{ xs: "column", sm: "row" }}
             justifyContent="space-around"
+            spacing={{ xs: 1.5, sm: 0 }}
             sx={{ pb: 1, borderTop: 1, borderColor: "divider", pt: 1 }}
           >
             <Box>
@@ -481,6 +508,7 @@ function createDateTimeRangePicker(
                   if (displayMode !== "mobile") commit(next);
                 }}
                 ampm={is12h}
+                classes={props.classes}
                 adapter={props.adapter}
                 dateAdapter={props.dateAdapter}
                 locale={props.locale}
@@ -499,6 +527,7 @@ function createDateTimeRangePicker(
                   if (displayMode !== "mobile") commit(next);
                 }}
                 ampm={is12h}
+                classes={props.classes}
                 adapter={props.adapter}
                 dateAdapter={props.dateAdapter}
                 locale={props.locale}

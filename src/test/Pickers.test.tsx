@@ -16,6 +16,8 @@ import {
   TimeClock,
   TimeField,
   TimePicker,
+  getPickersUtilityClass,
+  pickersClasses,
 } from "../index";
 
 describe("mui-datetime-picker components", () => {
@@ -162,5 +164,47 @@ describe("mui-datetime-picker components", () => {
     fireEvent.click(screen.getByLabelText("Choose date"));
     fireEvent.click(screen.getByRole("button", { name: "18" }));
     expect(onChange).toHaveBeenCalledTimes(1);
+  });
+
+  it("applies MU-NI utility classes, custom classes overrides, and renders in dark theme", () => {
+    const darkTheme = createTheme({ palette: { mode: "dark" } });
+    const { container } = render(
+      <ThemeProvider theme={darkTheme}>
+        <div>
+          <DatePicker
+            label="Styled Picker"
+            classes={{
+              root: "custom-picker-root",
+              field: "custom-picker-field",
+              openPickerButton: "custom-open-btn",
+            }}
+          />
+          <StaticDatePicker
+            defaultValue={dayjs("2026-06-15")}
+            slotProps={{ toolbar: { hidden: true } }}
+            classes={{
+              layout: "custom-layout",
+              calendar: "custom-calendar",
+              day: "custom-day",
+            }}
+          />
+          <TimeClock
+            defaultValue={dayjs("2026-06-15T09:30:00")}
+            classes={{ clock: "custom-clock" }}
+          />
+        </div>
+      </ThemeProvider>
+    );
+
+    expect(getPickersUtilityClass("root")).toBe("MU-NI-root");
+    expect(pickersClasses.calendar).toBe("MU-NI-calendar");
+    expect(container.querySelector(".MU-NI-root.custom-picker-root")).not.toBeNull();
+    expect(container.querySelector(".MU-NI-field.custom-picker-field")).not.toBeNull();
+    expect(container.querySelector(".MU-NI-openPickerButton.custom-open-btn")).not.toBeNull();
+    expect(container.querySelector(".MU-NI-layout.custom-layout")).not.toBeNull();
+    expect(container.querySelector(".MU-NI-toolbar")).toBeNull();
+    expect(container.querySelector(".MU-NI-calendar.custom-calendar")).not.toBeNull();
+    expect(container.querySelector(".MU-NI-day.custom-day")).not.toBeNull();
+    expect(container.querySelector(".MU-NI-clock.custom-clock")).not.toBeNull();
   });
 });

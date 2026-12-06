@@ -12,6 +12,11 @@ import ChevronLeftIcon from "@mui/icons-material/ChevronLeft";
 import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import ArrowDropDownIcon from "@mui/icons-material/ArrowDropDown";
 import { usePickerAdapter } from "../context/LocalizationProvider";
+import {
+  joinPickerClasses,
+  pickersClasses,
+  type PickersClasses,
+} from "../engine/classes";
 import type { DateCalendarProps, DateView } from "../engine/types";
 import { validateDate } from "../engine/validation";
 import { PickersDay } from "./PickersDay";
@@ -29,6 +34,7 @@ export interface YearCalendarProps<TDate = any> {
   adapter?: DateCalendarProps<TDate>["adapter"];
   dateAdapter?: DateCalendarProps<TDate>["dateAdapter"];
   locale?: string;
+  classes?: Partial<PickersClasses>;
 }
 
 export function YearCalendar<TDate = any>(inProps: YearCalendarProps<TDate>) {
@@ -62,6 +68,10 @@ export function YearCalendar<TDate = any>(inProps: YearCalendarProps<TDate>) {
 
   return (
     <Box
+      className={joinPickerClasses(
+        pickersClasses.yearCalendar,
+        inProps.classes?.yearCalendar
+      )}
       sx={{
         display: "grid",
         gridTemplateColumns: `repeat(${yearsPerRow}, 1fr)`,
@@ -110,6 +120,7 @@ export interface MonthCalendarProps<TDate = any> {
   adapter?: DateCalendarProps<TDate>["adapter"];
   dateAdapter?: DateCalendarProps<TDate>["dateAdapter"];
   locale?: string;
+  classes?: Partial<PickersClasses>;
 }
 
 export function MonthCalendar<TDate = any>(inProps: MonthCalendarProps<TDate>) {
@@ -136,6 +147,10 @@ export function MonthCalendar<TDate = any>(inProps: MonthCalendarProps<TDate>) {
 
   return (
     <Box
+      className={joinPickerClasses(
+        pickersClasses.monthCalendar,
+        inProps.classes?.monthCalendar
+      )}
       sx={{
         display: "grid",
         gridTemplateColumns: `repeat(${monthsPerRow}, 1fr)`,
@@ -229,6 +244,8 @@ export function DateCalendar<TDate = any>(inProps: DateCalendarProps<TDate>) {
     disabled = false,
     loading = false,
     sx,
+    className,
+    classes,
     slots,
     slotProps,
   } = props;
@@ -293,8 +310,14 @@ export function DateCalendar<TDate = any>(inProps: DateCalendarProps<TDate>) {
 
   return (
     <Box
+      className={joinPickerClasses(
+        pickersClasses.calendar,
+        classes?.calendar,
+        className
+      )}
       sx={{
-        width: displayWeekNumber ? 336 : 310,
+        width: "100%",
+        maxWidth: displayWeekNumber ? 336 : 310,
         userSelect: "none",
         ...sx,
       }}
@@ -304,6 +327,10 @@ export function DateCalendar<TDate = any>(inProps: DateCalendarProps<TDate>) {
         direction="row"
         alignItems="center"
         justifyContent="space-between"
+        className={joinPickerClasses(
+          pickersClasses.calendarHeader,
+          classes?.calendarHeader
+        )}
         sx={{ px: 2, pt: 1.5, pb: 1 }}
       >
         <Button
@@ -463,6 +490,7 @@ export function DateCalendar<TDate = any>(inProps: DateCalendarProps<TDate>) {
                       today={isToday}
                       outsideCurrentMonth={outside}
                       disabled={isDayDisabled}
+                      classes={classes}
                       onClick={(picked: TDate) => {
                         const base =
                           value && adapter.isValid(value) ? value : picked;

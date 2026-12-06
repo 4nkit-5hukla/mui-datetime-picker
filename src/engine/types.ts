@@ -1,5 +1,7 @@
 import type React from "react";
 import type { SxProps, TextFieldProps, Theme } from "@mui/material";
+import type { PickersClasses } from "./classes";
+export type { PickersClasses };
 
 export type AdapterName = "dayjs" | "luxon" | "date-fns" | "moment" | "native";
 
@@ -165,7 +167,8 @@ export interface PickerSlotProps {
   textField?: Partial<TextFieldProps> & Record<string, any>;
   field?: Record<string, any>;
   layout?: Record<string, any>;
-  toolbar?: Record<string, any>;
+  toolbar?: { hidden?: boolean } & Record<string, any>;
+  tabs?: { hidden?: boolean } & Record<string, any>;
   actionBar?: { actions?: PickersActionBarAction[] } & Record<string, any>;
   shortcuts?: {
     items?: PickersShortcutsItem<any>[];
@@ -214,6 +217,7 @@ export interface BaseFieldProps<TDate = any, TValue = TDate | null, TError = any
   placeholder?: string;
   sx?: SxProps<Theme>;
   className?: string;
+  classes?: Partial<PickersClasses>;
   slots?: PickerSlots;
   slotProps?: PickerSlotProps;
   /** Validation props */
@@ -343,6 +347,8 @@ export interface DateCalendarProps<TDate = any>
   loading?: boolean;
   reduceAnimations?: boolean;
   sx?: SxProps<Theme>;
+  className?: string;
+  classes?: Partial<PickersClasses>;
   slots?: PickerSlots;
   slotProps?: PickerSlotProps;
 }
@@ -363,6 +369,8 @@ export interface DateRangeCalendarProps<TDate = any>
   readOnly?: boolean;
   disabled?: boolean;
   sx?: SxProps<Theme>;
+  className?: string;
+  classes?: Partial<PickersClasses>;
   slots?: PickerSlots;
   slotProps?: PickerSlotProps;
 }
@@ -387,6 +395,8 @@ export interface TimeClockProps<TDate = any> extends BaseAdapterProps<TDate> {
   disabled?: boolean;
   showViewSwitcher?: boolean;
   sx?: SxProps<Theme>;
+  className?: string;
+  classes?: Partial<PickersClasses>;
 }
 
 export interface DigitalClockProps<TDate = any>
@@ -405,6 +415,8 @@ export interface DigitalClockProps<TDate = any>
   readOnly?: boolean;
   disabled?: boolean;
   sx?: SxProps<Theme>;
+  className?: string;
+  classes?: Partial<PickersClasses>;
 }
 
 export interface MultiSectionDigitalClockProps<TDate = any>
@@ -424,6 +436,8 @@ export interface MultiSectionDigitalClockProps<TDate = any>
   readOnly?: boolean;
   disabled?: boolean;
   sx?: SxProps<Theme>;
+  className?: string;
+  classes?: Partial<PickersClasses>;
 }
 
 // MUI Theme Augmentation for createTheme({ components: { MuiDatePicker: { defaultProps: ... } } })

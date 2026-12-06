@@ -10,8 +10,10 @@ import {
   Stack,
   Typography,
 } from "@mui/material";
+import { joinPickerClasses, pickersClasses } from "../engine/classes";
 import type {
   PickersActionBarAction,
+  PickersClasses,
   PickersLocaleText,
   PickersShortcutsItem,
 } from "../engine/types";
@@ -23,6 +25,8 @@ export interface PickersActionBarProps {
   onClear?: () => void;
   onSetToday?: () => void;
   localeText: PickersLocaleText;
+  classes?: Partial<PickersClasses>;
+  className?: string;
 }
 
 export function PickersActionBar({
@@ -32,6 +36,8 @@ export function PickersActionBar({
   onClear,
   onSetToday,
   localeText,
+  classes,
+  className,
 }: PickersActionBarProps) {
   if (!actions || actions.length === 0) return null;
 
@@ -40,6 +46,11 @@ export function PickersActionBar({
       direction="row"
       justifyContent="flex-end"
       spacing={1}
+      className={joinPickerClasses(
+        pickersClasses.actionBar,
+        classes?.actionBar,
+        className
+      )}
       sx={{ px: 2, py: 1, borderTop: 1, borderColor: "divider" }}
     >
       {actions.map((action) => {
@@ -81,15 +92,28 @@ export interface PickersToolbarProps {
   title: string;
   formattedValue: string;
   orientation?: "portrait" | "landscape";
+  hidden?: boolean;
+  classes?: Partial<PickersClasses>;
+  className?: string;
 }
 
 export function PickersToolbar({
   title,
   formattedValue,
   orientation = "portrait",
+  hidden = false,
+  classes,
+  className,
 }: PickersToolbarProps) {
+  if (hidden) return null;
+
   return (
     <Box
+      className={joinPickerClasses(
+        pickersClasses.toolbar,
+        classes?.toolbar,
+        className
+      )}
       sx={{
         px: 2.5,
         py: 2,
@@ -101,7 +125,15 @@ export function PickersToolbar({
       <Typography variant="overline" sx={{ opacity: 0.85, display: "block" }}>
         {title}
       </Typography>
-      <Typography variant="h6" fontWeight={600} noWrap>
+      <Typography
+        variant="h6"
+        fontWeight={600}
+        noWrap
+        className={joinPickerClasses(
+          pickersClasses.toolbarTitle,
+          classes?.toolbarTitle
+        )}
+      >
         {formattedValue || "—"}
       </Typography>
     </Box>
@@ -113,6 +145,8 @@ export interface PickersShortcutsProps<TValue = any> {
   position?: "left" | "right" | "top" | "bottom";
   onChange: (value: TValue) => void;
   isValid?: (value: TValue) => boolean;
+  classes?: Partial<PickersClasses>;
+  className?: string;
 }
 
 export function PickersShortcuts<TValue = any>({
@@ -120,6 +154,8 @@ export function PickersShortcuts<TValue = any>({
   position = "left",
   onChange,
   isValid = () => true,
+  classes,
+  className,
 }: PickersShortcutsProps<TValue>) {
   if (!items || items.length === 0) return null;
 
@@ -129,6 +165,11 @@ export function PickersShortcuts<TValue = any>({
         direction="row"
         spacing={0.75}
         flexWrap="wrap"
+        className={joinPickerClasses(
+          pickersClasses.shortcuts,
+          classes?.shortcuts,
+          className
+        )}
         sx={{
           p: 1.25,
           borderBottom: position === "top" ? 1 : 0,
@@ -152,6 +193,11 @@ export function PickersShortcuts<TValue = any>({
   return (
     <List
       dense
+      className={joinPickerClasses(
+        pickersClasses.shortcuts,
+        classes?.shortcuts,
+        className
+      )}
       sx={{
         minWidth: 145,
         py: 1,
@@ -181,6 +227,8 @@ export interface PickersLayoutProps {
   shortcutsPosition?: "left" | "right" | "top" | "bottom";
   actionBar?: React.ReactNode;
   orientation?: "portrait" | "landscape";
+  classes?: Partial<PickersClasses>;
+  className?: string;
   children: React.ReactNode;
 }
 
@@ -190,11 +238,18 @@ export function PickersLayout({
   shortcutsPosition = "left",
   actionBar,
   orientation = "portrait",
+  classes,
+  className,
   children,
 }: PickersLayoutProps) {
   return (
     <Stack
       direction={orientation === "landscape" ? "row" : "column"}
+      className={joinPickerClasses(
+        pickersClasses.layout,
+        classes?.layout,
+        className
+      )}
       sx={{ bgcolor: "background.paper", overflow: "hidden" }}
     >
       {toolbar}

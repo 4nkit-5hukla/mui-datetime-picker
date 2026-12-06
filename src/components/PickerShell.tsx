@@ -1,8 +1,10 @@
 import type React from "react";
 import { useRef, useState } from "react";
-import { Dialog, Paper, Popover, useMediaQuery } from "@mui/material";
+import { Box, Dialog, Paper, Popover, useMediaQuery } from "@mui/material";
+import { joinPickerClasses, pickersClasses } from "../engine/classes";
 import type {
   PickersActionBarAction,
+  PickersClasses,
   PickerSlotProps,
   PickerSlots,
   PickersLocaleText,
@@ -32,6 +34,8 @@ export interface PickerShellProps<TValue = any> {
   showToolbar?: boolean;
   defaultActions?: PickersActionBarAction[];
   orientation?: "portrait" | "landscape";
+  className?: string;
+  classes?: Partial<PickersClasses>;
   slots?: PickerSlots;
   slotProps?: PickerSlotProps;
   localeText: PickersLocaleText;
@@ -59,6 +63,8 @@ export function PickerShell<TValue = any>({
   showToolbar,
   defaultActions,
   orientation = "portrait",
+  className,
+  classes,
   slots,
   slotProps,
   localeText,
@@ -108,18 +114,21 @@ export function PickerShell<TValue = any>({
         : []);
 
   const shouldShowToolbar =
-    showToolbar ?? (effectiveMode === "mobile" || effectiveMode === "static");
+    (showToolbar ?? (effectiveMode === "mobile" || effectiveMode === "static")) &&
+    !slotProps?.toolbar?.hidden;
 
   const content = (
     <LayoutSlot
       orientation={orientation}
       shortcutsPosition={shortcutsPosition}
+      classes={classes}
       toolbar={
         shouldShowToolbar && ToolbarSlot ? (
           <ToolbarSlot
             title={toolbarTitle}
             formattedValue={toolbarValue}
             orientation={orientation}
+            classes={classes}
             {...slotProps?.toolbar}
           />
         ) : undefined
@@ -130,6 +139,7 @@ export function PickerShell<TValue = any>({
             items={shortcutItems}
             position={shortcutsPosition}
             onChange={onShortcutSelect}
+            classes={classes}
             {...slotProps?.shortcuts}
           />
         ) : undefined
@@ -139,6 +149,7 @@ export function PickerShell<TValue = any>({
           <ActionBarSlot
             actions={actions}
             localeText={localeText}
+            classes={classes}
             onAccept={() => {
               onAccept?.();
               if (effectiveMode !== "static") closePicker();
@@ -167,7 +178,13 @@ export function PickerShell<TValue = any>({
     return (
       <Paper
         elevation={2}
-        sx={{ display: "inline-block", borderRadius: 2, overflow: "hidden" }}
+        className={joinPickerClasses(pickersClasses.root, classes?.root, className)}
+        sx={{
+          display: "inline-block",
+          maxWidth: "100%",
+          borderRadius: 2,
+          overflow: "hidden",
+        }}
       >
         {content}
       </Paper>
@@ -175,7 +192,11 @@ export function PickerShell<TValue = any>({
   }
 
   return (
-    <>
+    <Box
+      component="span"
+      className={joinPickerClasses(pickersClasses.root, classes?.root, className)}
+      sx={{ display: "inline-flex", maxWidth: "100%" }}
+    >
       {renderField({ anchorRef, openPicker })}
 
       {effectiveMode === "desktop" ? (
@@ -198,6 +219,6 @@ export function PickerShell<TValue = any>({
           {content}
         </Dialog>
       )}
-    </>
+    </Box>
   );
 }

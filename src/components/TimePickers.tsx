@@ -3,6 +3,7 @@ import { Box, IconButton } from "@mui/material";
 import { useThemeProps } from "@mui/material/styles";
 import AccessTimeIcon from "@mui/icons-material/AccessTime";
 import { usePickerAdapter } from "../context/LocalizationProvider";
+import { joinPickerClasses, pickersClasses } from "../engine/classes";
 import type { TimePickerProps, TimeValidationError } from "../engine/types";
 import { validateTime } from "../engine/validation";
 import { MultiSectionDigitalClock } from "./DigitalClock";
@@ -116,6 +117,8 @@ function createTimePicker(
         toolbarTitle={localeText.timePickerToolbarTitle}
         toolbarValue={toolbarVal}
         orientation={orientation}
+        className={props.className}
+        classes={props.classes}
         slots={slots}
         slotProps={slotProps}
         localeText={localeText}
@@ -133,6 +136,7 @@ function createTimePicker(
           >
             <SegmentedField
               {...props}
+              className={undefined}
               adapter={adapter}
               value={value}
               effectiveFormat={format}
@@ -143,6 +147,10 @@ function createTimePicker(
                   <IconButton
                     size="small"
                     aria-label={localeText.openTimePickerDialogue}
+                    className={joinPickerClasses(
+                      pickersClasses.openPickerButton,
+                      props.classes?.openPickerButton
+                    )}
                     disabled={disabled || readOnly}
                     onClick={(e) => {
                       e.stopPropagation();
@@ -174,6 +182,7 @@ function createTimePicker(
             shouldDisableTime={shouldDisableTime}
             disabled={disabled}
             readOnly={readOnly}
+            classes={props.classes}
             adapter={props.adapter}
             dateAdapter={props.dateAdapter}
             locale={props.locale}
@@ -199,6 +208,7 @@ function createTimePicker(
             shouldDisableTime={shouldDisableTime}
             disabled={disabled}
             readOnly={readOnly}
+            classes={props.classes}
             adapter={props.adapter}
             dateAdapter={props.dateAdapter}
             locale={props.locale}

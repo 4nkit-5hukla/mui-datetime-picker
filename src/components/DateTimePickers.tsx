@@ -5,6 +5,7 @@ import EventIcon from "@mui/icons-material/Event";
 import AccessTimeIcon from "@mui/icons-material/AccessTime";
 import CalendarTodayIcon from "@mui/icons-material/CalendarToday";
 import { usePickerAdapter } from "../context/LocalizationProvider";
+import { joinPickerClasses, pickersClasses } from "../engine/classes";
 import type {
   DateOrTimeView,
   DateTimePickerProps,
@@ -158,6 +159,8 @@ function createDateTimePicker(
         toolbarTitle={localeText.dateTimePickerToolbarTitle}
         toolbarValue={toolbarVal}
         orientation={orientation}
+        className={props.className}
+        classes={props.classes}
         slots={slots}
         slotProps={slotProps}
         localeText={localeText}
@@ -175,6 +178,7 @@ function createDateTimePicker(
           >
             <SegmentedField
               {...props}
+              className={undefined}
               adapter={adapter}
               value={value}
               effectiveFormat={format}
@@ -185,6 +189,10 @@ function createDateTimePicker(
                   <IconButton
                     size="small"
                     aria-label={localeText.openDatePickerDialogue}
+                    className={joinPickerClasses(
+                      pickersClasses.openPickerButton,
+                      props.classes?.openPickerButton
+                    )}
                     disabled={disabled || readOnly}
                     onClick={(e) => {
                       e.stopPropagation();
@@ -201,22 +209,28 @@ function createDateTimePicker(
       >
         {isMobileLike ? (
           <Box>
-            <Tabs
-              value={activeTab}
-              onChange={(_, v) => setActiveTab(v)}
-              variant="fullWidth"
-            >
-              <Tab
-                value="date"
-                icon={<CalendarTodayIcon fontSize="small" />}
-                aria-label="Date view"
-              />
-              <Tab
-                value="time"
-                icon={<AccessTimeIcon fontSize="small" />}
-                aria-label="Time view"
-              />
-            </Tabs>
+            {!slotProps?.tabs?.hidden && (
+              <Tabs
+                value={activeTab}
+                onChange={(_, v) => setActiveTab(v)}
+                variant="fullWidth"
+                className={joinPickerClasses(
+                  pickersClasses.tabs,
+                  props.classes?.tabs
+                )}
+              >
+                <Tab
+                  value="date"
+                  icon={<CalendarTodayIcon fontSize="small" />}
+                  aria-label="Date view"
+                />
+                <Tab
+                  value="time"
+                  icon={<AccessTimeIcon fontSize="small" />}
+                  aria-label="Time view"
+                />
+              </Tabs>
+            )}
             {activeTab === "date" ? (
               <DateCalendar
                 value={draftValue}
@@ -230,6 +244,7 @@ function createDateTimePicker(
                 disablePast={disablePast}
                 disableFuture={disableFuture}
                 shouldDisableDate={shouldDisableDate}
+                classes={props.classes}
                 adapter={props.adapter}
                 dateAdapter={props.dateAdapter}
                 locale={props.locale}
@@ -248,6 +263,7 @@ function createDateTimePicker(
                 disablePast={disablePast}
                 disableFuture={disableFuture}
                 shouldDisableTime={shouldDisableTime}
+                classes={props.classes}
                 adapter={props.adapter}
                 dateAdapter={props.dateAdapter}
                 locale={props.locale}
@@ -272,6 +288,7 @@ function createDateTimePicker(
               shouldDisableDate={shouldDisableDate}
               disabled={disabled}
               readOnly={readOnly}
+              classes={props.classes}
               adapter={props.adapter}
               dateAdapter={props.dateAdapter}
               locale={props.locale}
@@ -296,6 +313,7 @@ function createDateTimePicker(
               shouldDisableTime={shouldDisableTime}
               disabled={disabled}
               readOnly={readOnly}
+              classes={props.classes}
               adapter={props.adapter}
               dateAdapter={props.dateAdapter}
               locale={props.locale}

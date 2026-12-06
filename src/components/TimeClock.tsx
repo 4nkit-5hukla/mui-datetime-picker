@@ -13,6 +13,7 @@ import { useThemeProps } from "@mui/material/styles";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import ArrowForwardIcon from "@mui/icons-material/ArrowForward";
 import { usePickerAdapter } from "../context/LocalizationProvider";
+import { joinPickerClasses, pickersClasses } from "../engine/classes";
 import type { TimeClockProps, TimeView } from "../engine/types";
 import { validateTime } from "../engine/validation";
 
@@ -49,6 +50,8 @@ export function TimeClock<TDate = any>(inProps: TimeClockProps<TDate>) {
     readOnly = false,
     disabled = false,
     showViewSwitcher = true,
+    className,
+    classes,
     sx,
   } = props;
 
@@ -164,7 +167,14 @@ export function TimeClock<TDate = any>(inProps: TimeClockProps<TDate>) {
   const timeIdx = views.indexOf(activeView);
 
   return (
-    <Box sx={{ p: 2, width: 270, userSelect: "none", ...sx }}>
+    <Box
+      className={joinPickerClasses(
+        pickersClasses.clock,
+        classes?.clock,
+        className
+      )}
+      sx={{ p: 2, width: "100%", maxWidth: 270, userSelect: "none", ...sx }}
+    >
       {/* Digital header & view switcher */}
       <Stack
         direction="row"
@@ -260,6 +270,10 @@ export function TimeClock<TDate = any>(inProps: TimeClockProps<TDate>) {
         ref={dialRef}
         role="listbox"
         aria-label={`Time clock ${activeView}`}
+        className={joinPickerClasses(
+          pickersClasses.clockSquareMask,
+          classes?.clockSquareMask
+        )}
         onMouseDown={(e: React.MouseEvent) => {
           setIsDragging(true);
           handlePointer(e.clientX, e.clientY, false);
@@ -283,8 +297,12 @@ export function TimeClock<TDate = any>(inProps: TimeClockProps<TDate>) {
           cursor: disabled || readOnly ? "default" : "pointer",
         }}
       >
-        {/* Center Pin */}
+        {/* Clock Pin */}
         <Box
+          className={joinPickerClasses(
+            pickersClasses.clockPin,
+            classes?.clockPin
+          )}
           sx={{
             position: "absolute",
             left: CLOCK_CENTER - 3,
@@ -298,6 +316,10 @@ export function TimeClock<TDate = any>(inProps: TimeClockProps<TDate>) {
 
         {/* Clock Hand */}
         <Box
+          className={joinPickerClasses(
+            pickersClasses.clockPointer,
+            classes?.clockPointer
+          )}
           sx={{
             position: "absolute",
             left: CLOCK_CENTER - 1,

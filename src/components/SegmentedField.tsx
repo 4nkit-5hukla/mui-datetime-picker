@@ -2,6 +2,7 @@ import type React from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { IconButton, InputAdornment, TextField } from "@mui/material";
 import ClearIcon from "@mui/icons-material/Clear";
+import { joinPickerClasses, pickersClasses } from "../engine/classes";
 import {
   applySectionNumericInput,
   buildSectionsFromFormat,
@@ -68,6 +69,7 @@ export function SegmentedField<TDate = any, TError = any>({
   placeholder,
   sx,
   className,
+  classes,
   slots,
   slotProps,
   endAdornment,
@@ -216,6 +218,10 @@ export function SegmentedField<TDate = any, TError = any>({
           <IconButton
             size="small"
             aria-label="Clear"
+            className={joinPickerClasses(
+              pickersClasses.clearButton,
+              classes?.clearButton
+            )}
             onClick={(e) => {
               e.stopPropagation();
               setFreeText(null);
@@ -248,7 +254,11 @@ export function SegmentedField<TDate = any, TError = any>({
       placeholder={placeholder ?? effectiveFormat}
       helperText={helperText}
       error={hasError}
-      className={className}
+      className={joinPickerClasses(
+        pickersClasses.field,
+        classes?.field,
+        className
+      )}
       sx={sx}
       value={displayText}
       onChange={handleChange}

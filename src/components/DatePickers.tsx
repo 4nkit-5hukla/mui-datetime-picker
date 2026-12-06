@@ -3,6 +3,7 @@ import { Box, IconButton } from "@mui/material";
 import { useThemeProps } from "@mui/material/styles";
 import CalendarTodayIcon from "@mui/icons-material/CalendarToday";
 import { usePickerAdapter } from "../context/LocalizationProvider";
+import { joinPickerClasses, pickersClasses } from "../engine/classes";
 import type { DatePickerProps, DateValidationError } from "../engine/types";
 import { validateDate } from "../engine/validation";
 import { DateCalendar } from "./DateCalendar";
@@ -116,6 +117,8 @@ function createDatePicker(
         toolbarTitle={localeText.datePickerToolbarTitle}
         toolbarValue={toolbarVal}
         orientation={orientation}
+        className={props.className}
+        classes={props.classes}
         slots={slots}
         slotProps={slotProps}
         localeText={localeText}
@@ -131,6 +134,7 @@ function createDatePicker(
           <Box ref={anchorRef} sx={{ display: "inline-flex", width: props.fullWidth ? "100%" : undefined }}>
             <SegmentedField
               {...props}
+              className={undefined}
               adapter={adapter}
               value={value}
               effectiveFormat={format}
@@ -141,6 +145,10 @@ function createDatePicker(
                   <IconButton
                     size="small"
                     aria-label={localeText.openDatePickerDialogue}
+                    className={joinPickerClasses(
+                      pickersClasses.openPickerButton,
+                      props.classes?.openPickerButton
+                    )}
                     disabled={disabled || readOnly}
                     onClick={(e) => {
                       e.stopPropagation();
@@ -190,6 +198,7 @@ function createDatePicker(
           dateAdapter={props.dateAdapter}
           locale={props.locale}
           timezone={props.timezone}
+          classes={props.classes}
           slots={slots}
           slotProps={slotProps}
         />

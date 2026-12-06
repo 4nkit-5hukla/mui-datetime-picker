@@ -76,6 +76,96 @@ const theme = createTheme({
 ## Available Slots (`slots` &amp; `slotProps`)
 
 - `textField` — Replace or pass props to the underlying MUI `TextField`.
-- `layout` / `toolbar` / `actionBar` / `shortcuts` — Customize picker chrome and quick-select presets.
+- `layout` / `toolbar` / `actionBar` / `shortcuts` — Customize picker chrome and quick-select presets (supports `slotProps.toolbar.hidden` and `slotProps.tabs.hidden`).
 - `day` — Custom day cell component inside `DateCalendar` and `DateRangeCalendar`.
 - `openPickerIcon` / `clearIcon` / `leftArrowIcon` / `rightArrowIcon` — Customize icons.
+
+## Utility Classes (`MU-NI`) &amp; `classes` Prop
+
+Every component emits deterministic **`MU-NI-*`** utility classes and accepts a `classes` object (`Partial<PickersClasses>`) to append custom class names to individual slots. All components also support both **Light** and **Dark** themes via the top toolbar **Theme Mode** switcher.
+
+<Canvas of={PickerStories.ClassesCustomization} />
+
+```tsx
+import { DatePicker, pickersClasses, getPickersUtilityClass } from "mui-datetime-picker";
+
+<Box
+  sx={{
+    [`& .${pickersClasses.toolbar}`]: { bgcolor: "secondary.main" },
+    [`& .${pickersClasses.daySelected}`]: { fontWeight: 700 },
+  }}
+>
+  <DatePicker
+    label="Styled Picker"
+    classes={{
+      root: "custom-root",
+      field: "custom-field",
+      openPickerButton: "custom-btn",
+      calendar: "custom-calendar",
+      day: "custom-day",
+    }}
+  />
+</Box>;
+```
+
+<table>
+  <thead>
+    <tr>
+      <th>Slot Key</th>
+      <th>Generated Class Name</th>
+      <th>Applied Element</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code>root</code></td>
+      <td><code>MU-NI-root</code></td>
+      <td>Outer picker wrapper (or Paper in Static mode)</td>
+    </tr>
+    <tr>
+      <td><code>field</code> / <code>rangeField</code></td>
+      <td><code>MU-NI-field</code> / <code>MU-NI-rangeField</code></td>
+      <td>Segmented input field and multi-input range wrapper</td>
+    </tr>
+    <tr>
+      <td><code>openPickerButton</code> / <code>clearButton</code></td>
+      <td><code>MU-NI-openPickerButton</code> / <code>MU-NI-clearButton</code></td>
+      <td>End-adornment trigger and clear icon buttons</td>
+    </tr>
+    <tr>
+      <td><code>layout</code> / <code>toolbar</code> / <code>toolbarTitle</code></td>
+      <td><code>MU-NI-layout</code> / <code>MU-NI-toolbar</code> / <code>MU-NI-toolbarTitle</code></td>
+      <td>Popup/Static layout container and header toolbar</td>
+    </tr>
+    <tr>
+      <td><code>shortcuts</code> / <code>actionBar</code> / <code>tabs</code></td>
+      <td><code>MU-NI-shortcuts</code> / <code>MU-NI-actionBar</code> / <code>MU-NI-tabs</code></td>
+      <td>Shortcuts list, footer action buttons, and DateTime tabs</td>
+    </tr>
+    <tr>
+      <td><code>calendar</code> / <code>calendarHeader</code> / <code>monthCalendar</code> / <code>yearCalendar</code></td>
+      <td><code>MU-NI-calendar</code> / <code>MU-NI-calendarHeader</code> / <code>MU-NI-monthCalendar</code> / <code>MU-NI-yearCalendar</code></td>
+      <td>Date calendar, header navigation, month grid, and year grid</td>
+    </tr>
+    <tr>
+      <td><code>rangeCalendar</code></td>
+      <td><code>MU-NI-rangeCalendar</code></td>
+      <td>Multi-month date range calendar</td>
+    </tr>
+    <tr>
+      <td><code>day</code> / <code>daySelected</code> / <code>dayToday</code> / <code>dayOutsideMonth</code> / <code>dayInRange</code></td>
+      <td><code>MU-NI-day</code> / <code>MU-NI-daySelected</code> / <code>MU-NI-dayToday</code> / <code>MU-NI-dayOutsideMonth</code> / <code>MU-NI-dayInRange</code></td>
+      <td>Day cell button states in Calendar &amp; Range Calendar (plus <code>dayRangeStart</code> / <code>dayRangeEnd</code>)</td>
+    </tr>
+    <tr>
+      <td><code>clock</code> / <code>clockSquareMask</code> / <code>clockPin</code> / <code>clockPointer</code></td>
+      <td><code>MU-NI-clock</code> / <code>MU-NI-clockSquareMask</code> / <code>MU-NI-clockPin</code> / <code>MU-NI-clockPointer</code></td>
+      <td>Interactive analog TimeClock container, dial face, pin, and hand</td>
+    </tr>
+    <tr>
+      <td><code>digitalClock</code> / <code>digitalClockList</code> / <code>digitalClockItem</code> / <code>multiSectionDigitalClock</code></td>
+      <td><code>MU-NI-digitalClock</code> / <code>MU-NI-digitalClockList</code> / <code>MU-NI-digitalClockItem</code> / <code>MU-NI-multiSectionDigitalClock</code></td>
+      <td>Single-column DigitalClock and MultiSectionDigitalClock</td>
+    </tr>
+  </tbody>
+</table>

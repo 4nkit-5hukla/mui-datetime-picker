@@ -1,4 +1,9 @@
 import { ButtonBase, alpha, useTheme } from "@mui/material";
+import {
+  joinPickerClasses,
+  pickersClasses,
+  type PickersClasses,
+} from "../engine/classes";
 
 export interface PickersDayProps<TDate = any> {
   day: TDate;
@@ -13,6 +18,8 @@ export interface PickersDayProps<TDate = any> {
   isHovered?: boolean;
   onClick?: (day: TDate) => void;
   onMouseEnter?: (day: TDate) => void;
+  className?: string;
+  classes?: Partial<PickersClasses>;
   sx?: Record<string, any>;
 }
 
@@ -29,6 +36,8 @@ export function PickersDay<TDate = any>({
   isHovered = false,
   onClick,
   onMouseEnter,
+  className,
+  classes,
   sx,
 }: PickersDayProps<TDate>) {
   const theme = useTheme();
@@ -41,6 +50,25 @@ export function PickersDay<TDate = any>({
       onMouseEnter={() => onMouseEnter?.(day)}
       aria-selected={isEndCap}
       aria-current={today ? "date" : undefined}
+      className={joinPickerClasses(
+        pickersClasses.day,
+        classes?.day,
+        isEndCap && pickersClasses.daySelected,
+        isEndCap && classes?.daySelected,
+        today && pickersClasses.dayToday,
+        today && classes?.dayToday,
+        outsideCurrentMonth && pickersClasses.dayOutsideMonth,
+        outsideCurrentMonth && classes?.dayOutsideMonth,
+        disabled && pickersClasses.dayDisabled,
+        disabled && classes?.dayDisabled,
+        inRange && pickersClasses.dayInRange,
+        inRange && classes?.dayInRange,
+        isRangeStart && pickersClasses.dayRangeStart,
+        isRangeStart && classes?.dayRangeStart,
+        isRangeEnd && pickersClasses.dayRangeEnd,
+        isRangeEnd && classes?.dayRangeEnd,
+        className
+      )}
       sx={{
         width: 36,
         height: 36,

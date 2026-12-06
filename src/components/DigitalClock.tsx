@@ -9,6 +9,7 @@ import {
 } from "@mui/material";
 import { useThemeProps } from "@mui/material/styles";
 import { usePickerAdapter } from "../context/LocalizationProvider";
+import { joinPickerClasses, pickersClasses } from "../engine/classes";
 import type {
   DigitalClockProps,
   MultiSectionDigitalClockProps,
@@ -38,6 +39,8 @@ export function DigitalClock<TDate = any>(inProps: DigitalClockProps<TDate>) {
     skipDisabled = false,
     readOnly = false,
     disabled = false,
+    className,
+    classes,
     sx,
   } = props;
 
@@ -91,6 +94,13 @@ export function DigitalClock<TDate = any>(inProps: DigitalClockProps<TDate>) {
   return (
     <List
       dense
+      className={joinPickerClasses(
+        pickersClasses.digitalClock,
+        pickersClasses.digitalClockList,
+        classes?.digitalClock,
+        classes?.digitalClockList,
+        className
+      )}
       sx={{
         width: 150,
         maxHeight: 280,
@@ -111,6 +121,10 @@ export function DigitalClock<TDate = any>(inProps: DigitalClockProps<TDate>) {
             key={opt.label}
             selected={selected}
             disabled={opt.isDisabled}
+            className={joinPickerClasses(
+              pickersClasses.digitalClockItem,
+              classes?.digitalClockItem
+            )}
             onClick={() => handleSelect(opt.date)}
             sx={{ justifyContent: "center", textAlign: "center", borderRadius: 1, mx: 0.5 }}
           >
@@ -150,6 +164,8 @@ export function MultiSectionDigitalClock<TDate = any>(
     shouldDisableTime,
     readOnly = false,
     disabled = false,
+    className,
+    classes,
     sx,
   } = props;
 
@@ -199,6 +215,11 @@ export function MultiSectionDigitalClock<TDate = any>(
     <Stack
       direction="row"
       divider={<Divider orientation="vertical" flexItem />}
+      className={joinPickerClasses(
+        pickersClasses.multiSectionDigitalClock,
+        classes?.multiSectionDigitalClock,
+        className
+      )}
       sx={{ ...sx }}
     >
       {views.includes("hours") && (

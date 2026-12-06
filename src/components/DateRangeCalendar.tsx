@@ -4,6 +4,7 @@ import { useThemeProps } from "@mui/material/styles";
 import ChevronLeftIcon from "@mui/icons-material/ChevronLeft";
 import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import { usePickerAdapter } from "../context/LocalizationProvider";
+import { joinPickerClasses, pickersClasses } from "../engine/classes";
 import type { DateRange, DateRangeCalendarProps } from "../engine/types";
 import { validateDate } from "../engine/validation";
 import { PickersDay } from "./PickersDay";
@@ -37,6 +38,8 @@ export function DateRangeCalendar<TDate = any>(
     readOnly = false,
     disabled = false,
     sx,
+    className,
+    classes,
     slots,
     slotProps,
   } = props;
@@ -94,7 +97,12 @@ export function DateRangeCalendar<TDate = any>(
     <Stack
       direction={{ xs: "column", sm: "row" }}
       divider={<Divider orientation="vertical" flexItem />}
-      sx={{ userSelect: "none", ...sx }}
+      className={joinPickerClasses(
+        pickersClasses.rangeCalendar,
+        classes?.rangeCalendar,
+        className
+      )}
+      sx={{ userSelect: "none", maxWidth: "100%", ...sx }}
     >
       {monthsToRender.map((monthDate, mIdx) => {
         const monthStart = adapter.startOfMonth(monthDate);
@@ -115,7 +123,14 @@ export function DateRangeCalendar<TDate = any>(
         }
 
         return (
-          <Box key={mIdx} sx={{ width: displayWeekNumber ? 320 : 296, p: 1.5 }}>
+          <Box
+            key={mIdx}
+            sx={{
+              width: "100%",
+              maxWidth: displayWeekNumber ? 320 : 296,
+              p: 1.5,
+            }}
+          >
             <Stack
               direction="row"
               alignItems="center"
@@ -215,6 +230,7 @@ export function DateRangeCalendar<TDate = any>(
                         today={adapter.isSameDay(day, today)}
                         outsideCurrentMonth={outside}
                         disabled={disabled || Boolean(err)}
+                        classes={classes}
                         onClick={handleDayClick}
                         onMouseEnter={(d: TDate) => setHoverDay(d)}
                         {...slotProps?.day}

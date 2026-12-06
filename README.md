@@ -54,3 +54,23 @@ Switch adapters directly per component with the `adapter` prop (or share setting
 <DatePicker adapter="dayjs" label="Day.js (default)" />
 <DatePicker adapter="luxon" locale="fr-FR" label="Luxon (French)" />
 ```
+
+## Styling with `classes` & `MU-NI-*` Utility Classes
+
+Every slot exposes deterministic `MU-NI-*` utility classes (`pickersClasses`, `getPickersUtilityClass`) and accepts custom overrides via the `classes` prop:
+
+```tsx
+import { DatePicker, pickersClasses } from "mui-datetime-picker";
+
+<DatePicker
+  label="Styled Picker"
+  classes={{
+    root: "my-picker-root",
+    field: "my-picker-field",
+    calendar: "my-picker-calendar",
+    day: "my-picker-day",
+  }}
+/>;
+```
+
+All pickers, fields, calendars, and clocks automatically adapt to MUI Light and Dark themes (`createTheme({ palette: { mode: "dark" } })`).
