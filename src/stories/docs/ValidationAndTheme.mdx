@@ -1,0 +1,81 @@
+import { Canvas, Meta } from "@storybook/blocks";
+import * as PickerStories from "../Pickers.stories";
+
+<Meta title="Documentation/Validation, Theme & Slots" />
+
+# Validation, Theme Default Props & Slots
+
+## Theme Default Props Inheritance
+
+All fields and pickers automatically inherit:
+
+1. **`theme.components.MuiTextField.defaultProps`** (`variant`: `'outlined' | 'filled' | 'standard'`, `size`: `'small' | 'medium'`, `color`, `fullWidth`).
+2. **Component-specific defaults** (`MuiDatePicker`, `MuiTimePicker`, `MuiDateTimePicker`, `MuiDateField`, `MuiDateCalendar`, `MuiTimeClock`, etc.).
+3. **Per-instance overrides** via direct props, `slots`, and `slotProps`.
+
+<Canvas of={PickerStories.ThemeAndSlotsCustomization} />
+
+```tsx
+const theme = createTheme({
+  components: {
+    MuiTextField: {
+      defaultProps: {
+        variant: "filled",
+        size: "small",
+      },
+    },
+    MuiDatePicker: {
+      defaultProps: {
+        clearable: true,
+        disablePast: true,
+      },
+    },
+  },
+});
+```
+
+## Validation Props
+
+<table>
+  <thead>
+    <tr>
+      <th>Prop</th>
+      <th>Scope</th>
+      <th>Description</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code>minDate</code> / <code>maxDate</code></td>
+      <td>Date / DateTime / Range</td>
+      <td>Restricts selectable days to an inclusive date boundary.</td>
+    </tr>
+    <tr>
+      <td><code>disablePast</code> / <code>disableFuture</code></td>
+      <td>Date / Time / DateTime</td>
+      <td>Disables dates or times before/after the current moment.</td>
+    </tr>
+    <tr>
+      <td><code>shouldDisableDate</code> / <code>shouldDisableMonth</code> / <code>shouldDisableYear</code></td>
+      <td>Calendar / DatePicker</td>
+      <td>Custom predicate functions to disable weekends, holidays, or specific periods.</td>
+    </tr>
+    <tr>
+      <td><code>minTime</code> / <code>maxTime</code> / <code>shouldDisableTime</code> / <code>minutesStep</code></td>
+      <td>Time / Clock / DateTime</td>
+      <td>Constrains hours, minutes, and seconds on clocks and fields.</td>
+    </tr>
+    <tr>
+      <td><code>onError</code></td>
+      <td>All Pickers &amp; Fields</td>
+      <td>Called whenever the active validation error code changes.</td>
+    </tr>
+  </tbody>
+</table>
+
+## Available Slots (`slots` &amp; `slotProps`)
+
+- `textField` — Replace or pass props to the underlying MUI `TextField`.
+- `layout` / `toolbar` / `actionBar` / `shortcuts` — Customize picker chrome and quick-select presets.
+- `day` — Custom day cell component inside `DateCalendar` and `DateRangeCalendar`.
+- `openPickerIcon` / `clearIcon` / `leftArrowIcon` / `rightArrowIcon` — Customize icons.

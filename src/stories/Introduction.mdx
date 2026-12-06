@@ -1,0 +1,53 @@
+import { Canvas, Controls, Meta } from "@storybook/blocks";
+import * as PickerStories from "./Pickers.stories";
+
+<Meta title="Documentation/Introduction" />
+
+# React Date & Time Pickers (`mui-datetime-picker`)
+
+A free, open-source, zero-runtime-dependency React & Material UI Date and Time Pickers suite powered by a native `Intl` engine with built-in **Day.js** (default), **Luxon**, **date-fns**, **Moment**, and **Native Date** support.
+
+---
+
+## Key Highlights
+
+- **Zero Runtime Dependencies**: Calendar math, token formatting/parsing, segmented keyboard editing, and localized labels run natively via `Intl.DateTimeFormat`.
+- **Universal `adapter` Prop**: Defaults to `"dayjs"`, and accepts `"luxon"`, `"date-fns"`, `"moment"`, `"native"`, or custom adapters — globally on `<LocalizationProvider>` or directly on any component.
+- **Complete Component Suite**: Includes `DatePicker`, `TimePicker`, `DateTimePicker`, `DateRangePicker`, `TimeRangePicker`, `DateTimeRangePicker` (`Desktop*`, `Mobile*`, `Static*`), segmented `*Field` inputs, `DateCalendar`, `DateRangeCalendar`, `TimeClock` (analog dial), `DigitalClock`, and `MultiSectionDigitalClock`.
+- **Theme Default Props First**: Inherits `theme.components.MuiTextField.defaultProps` (`variant`, `size`, `color`, `fullWidth`) and component-level `MuiDatePicker` / `MuiDateField` defaults, while allowing full customization via `slots` and `slotProps`.
+
+---
+
+## Installation
+
+```bash
+npm install mui-datetime-picker
+```
+
+Ensure peer dependencies are installed:
+
+```bash
+npm install @mui/material @mui/icons-material @emotion/react @emotion/styled react react-dom
+```
+
+---
+
+## Quick Start
+
+`LocalizationProvider` is completely optional — every component defaults to `adapter="dayjs"` out of the box and accepts `adapter`, `locale`, and `timezone` directly:
+
+<Canvas of={PickerStories.BasicDatePicker} />
+
+```tsx
+import { DatePicker } from "mui-datetime-picker";
+
+export default function App() {
+  return <DatePicker adapter="dayjs" label="Basic date picker" clearable />;
+}
+```
+
+---
+
+## Interactive Props Reference
+
+<Controls of={PickerStories.BasicDatePicker} />

@@ -1,0 +1,43 @@
+import { Canvas, Meta } from "@storybook/blocks";
+import * as PickerStories from "../Pickers.stories";
+
+<Meta title="Documentation/Time & Digital Clocks" />
+
+# Time, DateTime & Clock Pickers
+
+`mui-datetime-picker` includes both an interactive **analog clock dial** (`TimeClock` with drag + click for 12h/24h hours, minutes, and seconds) and **digital scrollable clocks** (`DigitalClock` and `MultiSectionDigitalClock`).
+
+<Canvas of={PickerStories.TimeAndClockPickers} />
+
+## Component Summary
+
+<table>
+  <thead>
+    <tr>
+      <th>Component</th>
+      <th>UI Surface</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code>TimePicker</code> / <code>DesktopTimePicker</code></td>
+      <td>Segmented field + <code>MultiSectionDigitalClock</code> popover</td>
+    </tr>
+    <tr>
+      <td><code>MobileTimePicker</code> / <code>StaticTimePicker</code></td>
+      <td>Interactive analog <code>TimeClock</code> dial with AM/PM &amp; view switcher</td>
+    </tr>
+    <tr>
+      <td><code>DateTimePicker</code> (Desktop / Mobile / Static)</td>
+      <td>Combined <code>DateCalendar</code> + <code>MultiSectionDigitalClock</code> (or tabbed Mobile <code>TimeClock</code>)</td>
+    </tr>
+    <tr>
+      <td><code>TimeClock</code></td>
+      <td>Standalone analog clock dial supporting <code>ampm</code>, <code>minutesStep</code>, and <code>seconds</code></td>
+    </tr>
+    <tr>
+      <td><code>DigitalClock</code> / <code>MultiSectionDigitalClock</code></td>
+      <td>Single-column or multi-column scrollable time selection lists</td>
+    </tr>
+  </tbody>
+</table>

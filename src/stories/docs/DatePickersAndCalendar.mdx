@@ -1,0 +1,21 @@
+import { Canvas, Meta } from "@storybook/blocks";
+import * as PickerStories from "../Pickers.stories";
+
+<Meta title="Documentation/Date Pickers & Calendar" />
+
+# Date Pickers & Calendar
+
+## Picker Variants
+
+- `DatePicker` — Responsive (automatically uses Desktop popover on pointer devices and Mobile modal dialog on touch devices, controlled by `desktopModeMediaQuery`).
+- `DesktopDatePicker` — Always renders a popover anchored below the field.
+- `MobileDatePicker` — Always renders inside a modal dialog with toolbar and Cancel/OK actions.
+- `StaticDatePicker` — Always visible inline calendar with optional shortcuts and action bar.
+
+<Canvas of={PickerStories.DatePickerVariants} />
+
+## Standalone Calendars (`DateCalendar`, `MonthCalendar`, `YearCalendar`, `DateRangeCalendar`)
+
+Use standalone calendar views when embedding pickers directly inside custom cards, dashboards, or popovers. Supports `views={['year', 'month', 'day']}`, `showDaysOutsideCurrentMonth`, `displayWeekNumber`, `fixedWeekNumber`, and `yearsOrder`.
+
+<Canvas of={PickerStories.StandaloneCalendars} />

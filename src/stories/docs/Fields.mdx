@@ -1,0 +1,52 @@
+import { Canvas, Meta } from "@storybook/blocks";
+import * as PickerStories from "../Pickers.stories";
+
+<Meta title="Documentation/Fields" />
+
+# Field Components
+
+Field components provide segmented keyboard-driven date, time, and range editing without opening a calendar or clock popover.
+
+<Canvas of={PickerStories.FieldComponents} />
+
+## Keyboard Navigation inside Fields
+
+<table>
+  <thead>
+    <tr>
+      <th>Key</th>
+      <th>Behavior</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code>ArrowLeft</code> / <code>ArrowRight</code></td>
+      <td>Move focus between format sections (e.g. Month → Day → Year).</td>
+    </tr>
+    <tr>
+      <td><code>ArrowUp</code> / <code>ArrowDown</code></td>
+      <td>Increment or decrement the active section.</td>
+    </tr>
+    <tr>
+      <td><code>0–9</code></td>
+      <td>Type numeric values directly; auto-advances when section is complete.</td>
+    </tr>
+    <tr>
+      <td><code>a</code> / <code>p</code> (on meridiem)</td>
+      <td>Switch AM / PM directly.</td>
+    </tr>
+    <tr>
+      <td><code>Backspace</code> / <code>Delete</code></td>
+      <td>Clear the field value.</td>
+    </tr>
+  </tbody>
+</table>
+
+## Available Field Components
+
+- `DateField`
+- `TimeField`
+- `DateTimeField`
+- `SingleInputDateRangeField` & `MultiInputDateRangeField`
+- `SingleInputTimeRangeField` & `MultiInputTimeRangeField`
+- `SingleInputDateTimeRangeField` & `MultiInputDateTimeRangeField`

@@ -1,0 +1,489 @@
+import { useMemo, useState } from "react";
+import {
+  Box,
+  Button,
+  CircularProgress,
+  IconButton,
+  Stack,
+  Typography,
+} from "@mui/material";
+import { useThemeProps } from "@mui/material/styles";
+import ChevronLeftIcon from "@mui/icons-material/ChevronLeft";
+import ChevronRightIcon from "@mui/icons-material/ChevronRight";
+import ArrowDropDownIcon from "@mui/icons-material/ArrowDropDown";
+import { usePickerAdapter } from "../context/LocalizationProvider";
+import type { DateCalendarProps, DateView } from "../engine/types";
+import { validateDate } from "../engine/validation";
+import { PickersDay } from "./PickersDay";
+
+export interface YearCalendarProps<TDate = any> {
+  value?: TDate | null;
+  onChange?: (value: TDate) => void;
+  minDate?: TDate;
+  maxDate?: TDate;
+  disablePast?: boolean;
+  disableFuture?: boolean;
+  shouldDisableYear?: (year: TDate) => boolean;
+  yearsOrder?: "asc" | "desc";
+  yearsPerRow?: 3 | 4;
+  adapter?: DateCalendarProps<TDate>["adapter"];
+  dateAdapter?: DateCalendarProps<TDate>["dateAdapter"];
+  locale?: string;
+}
+
+export function YearCalendar<TDate = any>(inProps: YearCalendarProps<TDate>) {
+  const { adapter } = usePickerAdapter<TDate>({
+    adapter: inProps.adapter,
+    dateAdapter: inProps.dateAdapter,
+    locale: inProps.locale,
+  });
+
+  const {
+    value,
+    onChange,
+    minDate,
+    maxDate,
+    disablePast,
+    disableFuture,
+    shouldDisableYear,
+    yearsOrder = "asc",
+    yearsPerRow = 3,
+  } = inProps;
+
+  const base = value && adapter.isValid(value) ? value : adapter.date()!;
+  const startYear = minDate ? adapter.getYear(minDate) : 1900;
+  const endYear = maxDate ? adapter.getYear(maxDate) : 2099;
+
+  const years = useMemo(() => {
+    const arr: number[] = [];
+    for (let y = startYear; y <= endYear; y++) arr.push(y);
+    return yearsOrder === "desc" ? arr.reverse() : arr;
+  }, [startYear, endYear, yearsOrder]);
+
+  return (
+    <Box
+      sx={{
+        display: "grid",
+        gridTemplateColumns: `repeat(${yearsPerRow}, 1fr)`,
+        gap: 1,
+        p: 2,
+        maxHeight: 280,
+        overflowY: "auto",
+      }}
+    >
+      {years.map((y) => {
+        const candidate = adapter.setYear(base, y);
+        const nowYear = adapter.getYear(adapter.date()!);
+        const disabled =
+          Boolean(disablePast && y < nowYear) ||
+          Boolean(disableFuture && y > nowYear) ||
+          Boolean(shouldDisableYear?.(candidate));
+        const selected = Boolean(value && adapter.getYear(value) === y);
+
+        return (
+          <Button
+            key={y}
+            size="small"
+            disabled={disabled}
+            variant={selected ? "contained" : "text"}
+            color={selected ? "primary" : "inherit"}
+            onClick={() => onChange?.(candidate)}
+            sx={{ borderRadius: 4, minWidth: 0 }}
+          >
+            {y}
+          </Button>
+        );
+      })}
+    </Box>
+  );
+}
+
+export interface MonthCalendarProps<TDate = any> {
+  value?: TDate | null;
+  onChange?: (value: TDate) => void;
+  minDate?: TDate;
+  maxDate?: TDate;
+  disablePast?: boolean;
+  disableFuture?: boolean;
+  shouldDisableMonth?: (month: TDate) => boolean;
+  monthsPerRow?: 3 | 4;
+  adapter?: DateCalendarProps<TDate>["adapter"];
+  dateAdapter?: DateCalendarProps<TDate>["dateAdapter"];
+  locale?: string;
+}
+
+export function MonthCalendar<TDate = any>(inProps: MonthCalendarProps<TDate>) {
+  const { adapter } = usePickerAdapter<TDate>({
+    adapter: inProps.adapter,
+    dateAdapter: inProps.dateAdapter,
+    locale: inProps.locale,
+  });
+
+  const {
+    value,
+    onChange,
+    minDate,
+    maxDate,
+    disablePast,
+    disableFuture,
+    shouldDisableMonth,
+    monthsPerRow = 3,
+  } = inProps;
+
+  const base = value && adapter.isValid(value) ? value : adapter.date()!;
+  const monthNames = adapter.getMonthNames("short");
+  const now = adapter.date()!;
+
+  return (
+    <Box
+      sx={{
+        display: "grid",
+        gridTemplateColumns: `repeat(${monthsPerRow}, 1fr)`,
+        gap: 1,
+        p: 2,
+      }}
+    >
+      {monthNames.map((name, idx) => {
+        const candidate = adapter.startOfMonth(adapter.setMonth(base, idx));
+        const disabled =
+          Boolean(
+            disablePast &&
+              adapter.isBefore(
+                adapter.endOfMonth(candidate),
+                adapter.startOfMonth(now)
+              )
+          ) ||
+          Boolean(
+            disableFuture &&
+              adapter.isAfter(candidate, adapter.endOfMonth(now))
+          ) ||
+          Boolean(
+            minDate &&
+              adapter.isBefore(
+                adapter.endOfMonth(candidate),
+                adapter.startOfMonth(minDate)
+              )
+          ) ||
+          Boolean(
+            maxDate &&
+              adapter.isAfter(candidate, adapter.endOfMonth(maxDate))
+          ) ||
+          Boolean(shouldDisableMonth?.(candidate));
+
+        const selected = Boolean(
+          value &&
+            adapter.getYear(value) === adapter.getYear(candidate) &&
+            adapter.getMonth(value) === idx
+        );
+
+        return (
+          <Button
+            key={name}
+            size="small"
+            disabled={disabled}
+            variant={selected ? "contained" : "text"}
+            color={selected ? "primary" : "inherit"}
+            onClick={() => onChange?.(adapter.setMonth(base, idx))}
+            sx={{ borderRadius: 4, minWidth: 0 }}
+          >
+            {name}
+          </Button>
+        );
+      })}
+    </Box>
+  );
+}
+
+export function DateCalendar<TDate = any>(inProps: DateCalendarProps<TDate>) {
+  const props = useThemeProps({ props: inProps, name: "MuiDateCalendar" });
+  const { adapter, localeText } = usePickerAdapter<TDate>({
+    adapter: props.adapter,
+    dateAdapter: props.dateAdapter,
+    locale: props.locale,
+    timezone: props.timezone,
+  });
+
+  const {
+    value: controlledValue,
+    defaultValue = null,
+    onChange,
+    referenceDate,
+    views = ["year", "day"],
+    openTo = "day",
+    view: controlledView,
+    onViewChange,
+    minDate,
+    maxDate,
+    disablePast,
+    disableFuture,
+    shouldDisableDate,
+    shouldDisableMonth,
+    shouldDisableYear,
+    showDaysOutsideCurrentMonth = false,
+    displayWeekNumber = false,
+    fixedWeekNumber,
+    yearsOrder = "asc",
+    monthsPerRow = 3,
+    yearsPerRow = 3,
+    readOnly = false,
+    disabled = false,
+    loading = false,
+    sx,
+    slots,
+    slotProps,
+  } = props;
+
+  const [uncontrolledValue, setUncontrolledValue] = useState<TDate | null>(
+    defaultValue
+  );
+  const value = controlledValue !== undefined ? controlledValue : uncontrolledValue;
+
+  const initialAnchor =
+    value && adapter.isValid(value)
+      ? value
+      : referenceDate && adapter.isValid(referenceDate)
+        ? referenceDate
+        : adapter.date()!;
+
+  const [visibleMonth, setVisibleMonth] = useState<TDate>(() =>
+    adapter.startOfMonth(initialAnchor)
+  );
+  const [uncontrolledView, setUncontrolledView] = useState<DateView>(openTo);
+  const activeView = controlledView ?? uncontrolledView;
+
+  const setView = (next: DateView) => {
+    if (!controlledView) setUncontrolledView(next);
+    onViewChange?.(next);
+  };
+
+  const commitValue = (next: TDate) => {
+    if (readOnly || disabled) return;
+    if (controlledValue === undefined) setUncontrolledValue(next);
+    onChange?.(next);
+  };
+
+  const weekdays = adapter.getWeekdays("narrow");
+  const today = adapter.date()!;
+  const DaySlot = slots?.day ?? PickersDay;
+  const LeftArrow = slots?.leftArrowIcon ?? ChevronLeftIcon;
+  const RightArrow = slots?.rightArrowIcon ?? ChevronRightIcon;
+
+  const calendarWeeks = useMemo(() => {
+    const monthStart = adapter.startOfMonth(visibleMonth);
+    const gridStart = adapter.startOfWeek(monthStart);
+    const daysInMonth = adapter.getDaysInMonth(monthStart);
+    const startOffset = adapter.getDayOfWeek(monthStart);
+    const totalWeeks =
+      fixedWeekNumber ?? Math.ceil((startOffset + daysInMonth) / 7);
+
+    const weeks: TDate[][] = [];
+    let cursor = gridStart;
+    for (let w = 0; w < totalWeeks; w++) {
+      const row: TDate[] = [];
+      for (let d = 0; d < 7; d++) {
+        row.push(cursor);
+        cursor = adapter.addDays(cursor, 1);
+      }
+      weeks.push(row);
+    }
+    return weeks;
+  }, [adapter, visibleMonth, fixedWeekNumber]);
+
+  const monthLabel = adapter.format(visibleMonth, "MMMM YYYY");
+
+  return (
+    <Box
+      sx={{
+        width: displayWeekNumber ? 336 : 310,
+        userSelect: "none",
+        ...sx,
+      }}
+    >
+      {/* Header */}
+      <Stack
+        direction="row"
+        alignItems="center"
+        justifyContent="space-between"
+        sx={{ px: 2, pt: 1.5, pb: 1 }}
+      >
+        <Button
+          size="small"
+          color="inherit"
+          endIcon={<ArrowDropDownIcon />}
+          disabled={disabled}
+          onClick={() => {
+            if (activeView === "day") {
+              setView(views.includes("year") ? "year" : views.includes("month") ? "month" : "day");
+            } else if (activeView === "year" && views.includes("month")) {
+              setView("month");
+            } else {
+              setView("day");
+            }
+          }}
+          sx={{ fontWeight: 600, textTransform: "none", fontSize: "0.95rem" }}
+        >
+          {monthLabel}
+        </Button>
+
+        {activeView === "day" && (
+          <Stack direction="row" spacing={0.5}>
+            <IconButton
+              size="small"
+              aria-label={localeText.previousMonth}
+              disabled={disabled}
+              onClick={() =>
+                setVisibleMonth((m) => adapter.addMonths(m, -1))
+              }
+            >
+              <LeftArrow fontSize="small" />
+            </IconButton>
+            <IconButton
+              size="small"
+              aria-label={localeText.nextMonth}
+              disabled={disabled}
+              onClick={() =>
+                setVisibleMonth((m) => adapter.addMonths(m, 1))
+              }
+            >
+              <RightArrow fontSize="small" />
+            </IconButton>
+          </Stack>
+        )}
+      </Stack>
+
+      {loading ? (
+        <Box sx={{ display: "flex", justifyContent: "center", py: 8 }}>
+          <CircularProgress size={28} />
+        </Box>
+      ) : activeView === "year" ? (
+        <YearCalendar
+          value={value ?? visibleMonth}
+          minDate={minDate}
+          maxDate={maxDate}
+          disablePast={disablePast}
+          disableFuture={disableFuture}
+          shouldDisableYear={shouldDisableYear}
+          yearsOrder={yearsOrder}
+          yearsPerRow={yearsPerRow}
+          adapter={props.adapter}
+          dateAdapter={props.dateAdapter}
+          locale={props.locale}
+          onChange={(nextYear) => {
+            setVisibleMonth(adapter.startOfMonth(nextYear));
+            if (views.includes("month")) {
+              setView("month");
+            } else if (views.includes("day")) {
+              setView("day");
+            } else {
+              commitValue(nextYear);
+            }
+          }}
+        />
+      ) : activeView === "month" ? (
+        <MonthCalendar
+          value={value ?? visibleMonth}
+          minDate={minDate}
+          maxDate={maxDate}
+          disablePast={disablePast}
+          disableFuture={disableFuture}
+          shouldDisableMonth={shouldDisableMonth}
+          monthsPerRow={monthsPerRow}
+          adapter={props.adapter}
+          dateAdapter={props.dateAdapter}
+          locale={props.locale}
+          onChange={(nextMonth) => {
+            setVisibleMonth(adapter.startOfMonth(nextMonth));
+            if (views.includes("day")) {
+              setView("day");
+            } else {
+              commitValue(nextMonth);
+            }
+          }}
+        />
+      ) : (
+        <Box sx={{ px: 1.5, pb: 1.5 }}>
+          {/* Weekday labels */}
+          <Stack direction="row" alignItems="center" justifyContent="space-around" sx={{ mb: 0.5 }}>
+            {displayWeekNumber && (
+              <Box sx={{ width: 26, textAlign: "center" }}>
+                <Typography variant="caption" color="text.secondary">
+                  #
+                </Typography>
+              </Box>
+            )}
+            {weekdays.map((wd, idx) => (
+              <Box key={`${wd}-${idx}`} sx={{ width: 36, textAlign: "center" }}>
+                <Typography variant="caption" color="text.secondary" fontWeight={500}>
+                  {wd}
+                </Typography>
+              </Box>
+            ))}
+          </Stack>
+
+          {/* Weeks */}
+          <Stack spacing={0.25}>
+            {calendarWeeks.map((week, wIdx) => (
+              <Stack
+                key={wIdx}
+                direction="row"
+                alignItems="center"
+                justifyContent="space-around"
+              >
+                {displayWeekNumber && (
+                  <Box sx={{ width: 26, textAlign: "center" }}>
+                    <Typography variant="caption" color="text.secondary">
+                      {adapter.getWeekNumber(week[0])}
+                    </Typography>
+                  </Box>
+                )}
+                {week.map((day, dIdx) => {
+                  const outside = !adapter.isSameMonth(day, visibleMonth);
+                  if (outside && !showDaysOutsideCurrentMonth) {
+                    return <Box key={dIdx} sx={{ width: 36, height: 36 }} />;
+                  }
+                  const err = validateDate(adapter, day, {
+                    minDate,
+                    maxDate,
+                    disablePast,
+                    disableFuture,
+                    shouldDisableDate,
+                  });
+                  const isDayDisabled = disabled || Boolean(err);
+                  const isSelected = Boolean(
+                    value && adapter.isValid(value) && adapter.isSameDay(day, value)
+                  );
+                  const isToday = adapter.isSameDay(day, today);
+
+                  return (
+                    <DaySlot
+                      key={dIdx}
+                      day={day}
+                      label={String(adapter.getDate(day))}
+                      selected={isSelected}
+                      today={isToday}
+                      outsideCurrentMonth={outside}
+                      disabled={isDayDisabled}
+                      onClick={(picked: TDate) => {
+                        const base =
+                          value && adapter.isValid(value) ? value : picked;
+                        const merged = adapter.setDate(
+                          adapter.setMonth(
+                            adapter.setYear(base, adapter.getYear(picked)),
+                            adapter.getMonth(picked)
+                          ),
+                          adapter.getDate(picked)
+                        );
+                        commitValue(merged);
+                      }}
+                      {...slotProps?.day}
+                    />
+                  );
+                })}
+              </Stack>
+            ))}
+          </Stack>
+        </Box>
+      )}
+    </Box>
+  );
+}

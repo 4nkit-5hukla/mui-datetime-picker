@@ -1,0 +1,83 @@
+import { Canvas, Meta } from "@storybook/blocks";
+import * as PickerStories from "../Pickers.stories";
+
+<Meta title="Documentation/Adapters & Localization" />
+
+# Adapters & Localization
+
+`mui-datetime-picker` separates UI logic from your date library through a unified `PickerAdapter` interface.
+
+## Using the `adapter` Prop
+
+By default, **`adapter` is `"dayjs"`** and **`LocalizationProvider` is optional**. You can pass `adapter`, `locale`, and `timezone` directly on any picker, field, calendar, or clock — or wrap with `LocalizationProvider` only when you want shared defaults across many components:
+
+<Canvas of={PickerStories.AdapterAndLocalizationDemo} />
+
+```tsx
+import { DatePicker, LocalizationProvider } from "mui-datetime-picker";
+
+// 1. Minimal — defaults to adapter="dayjs" with no wrapper
+<DatePicker label="Select date" />
+
+// 2. Explicit per-component adapter & locale (no provider needed)
+<DatePicker adapter="dayjs" label="Day.js" />
+<DatePicker adapter="date-fns" locale="ja-JP" label="Japanese (date-fns)" />
+
+// 3. Optional global provider for shared defaults
+<LocalizationProvider adapter="luxon" locale="de-DE" timezone="Europe/Berlin">
+  <DatePicker label="German (Luxon)" />
+</LocalizationProvider>
+```
+
+## Subpath Adapter Imports
+
+If you already install `dayjs`, `luxon`, `date-fns`, or `moment` and want explicit subpath adapters:
+
+```tsx
+import { AdapterDayjs } from "mui-datetime-picker/AdapterDayjs";
+import { AdapterLuxon } from "mui-datetime-picker/AdapterLuxon";
+import { AdapterDateFns } from "mui-datetime-picker/AdapterDateFns";
+import { AdapterMoment } from "mui-datetime-picker/AdapterMoment";
+import { AdapterNative } from "mui-datetime-picker/AdapterNative";
+
+<LocalizationProvider adapter={AdapterDayjs} locale="en-US">
+  <DatePicker label="With AdapterDayjs" />
+</LocalizationProvider>
+```
+
+<table>
+  <thead>
+    <tr>
+      <th><code>adapter</code> Value</th>
+      <th>Underlying Library</th>
+      <th>Returned Value Type</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code>"dayjs"</code> (default)</td>
+      <td>Day.js (auto-reconstructs incoming <code>dayjs()</code> or zero-dep <code>DayjsCompat</code>)</td>
+      <td><code>Dayjs</code> / <code>DayjsCompat</code></td>
+    </tr>
+    <tr>
+      <td><code>"luxon"</code></td>
+      <td>Luxon (<code>DateTime</code>)</td>
+      <td><code>DateTime</code> / <code>Date</code></td>
+    </tr>
+    <tr>
+      <td><code>"date-fns"</code></td>
+      <td>date-fns / native <code>Date</code></td>
+      <td><code>Date</code></td>
+    </tr>
+    <tr>
+      <td><code>"moment"</code></td>
+      <td>Moment.js</td>
+      <td><code>Moment</code> / <code>Date</code></td>
+    </tr>
+    <tr>
+      <td><code>"native"</code></td>
+      <td>Zero-dependency native <code>Date</code> + <code>Intl</code></td>
+      <td><code>Date</code></td>
+    </tr>
+  </tbody>
+</table>
