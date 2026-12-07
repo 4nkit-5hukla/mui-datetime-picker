@@ -600,6 +600,7 @@ export function DateCalendar<TDate = any>(inProps: DateCalendarProps<TDate>) {
         <Button
           id={headerLabelId}
           size="small"
+          variant="text"
           color="inherit"
           endIcon={views.length > 1 ? <ArrowDropDownIcon /> : undefined}
           disabled={disabled}
@@ -613,6 +614,7 @@ export function DateCalendar<TDate = any>(inProps: DateCalendarProps<TDate>) {
           <Stack direction="row" spacing={0.5}>
             <IconButton
               size="small"
+              color="default"
               aria-label={localeText.previousMonth}
               disabled={isPrevMonthDisabled}
               onClick={() =>
@@ -623,6 +625,7 @@ export function DateCalendar<TDate = any>(inProps: DateCalendarProps<TDate>) {
             </IconButton>
             <IconButton
               size="small"
+              color="default"
               aria-label={localeText.nextMonth}
               disabled={isNextMonthDisabled}
               onClick={() =>

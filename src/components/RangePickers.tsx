@@ -173,6 +173,7 @@ function createDateRangePicker(
                   !props.disableOpenPicker && !isMobile ? (
                     <IconButton
                       size="small"
+                      color="default"
                       aria-label={localeText.openDatePickerDialogue}
                       className={joinPickerClasses(
                         pickersClasses.openPickerButton,
@@ -349,6 +350,7 @@ function createTimeRangePicker(
                   !props.disableOpenPicker && !isMobile ? (
                     <IconButton
                       size="small"
+                      color="default"
                       aria-label={localeText.openTimePickerDialogue}
                       className={joinPickerClasses(
                         pickersClasses.openPickerButton,
@@ -536,6 +538,7 @@ function createDateTimeRangePicker(
                   !props.disableOpenPicker && !isMobile ? (
                     <IconButton
                       size="small"
+                      color="default"
                       aria-label={localeText.openDatePickerDialogue}
                       className={joinPickerClasses(
                         pickersClasses.openPickerButton,

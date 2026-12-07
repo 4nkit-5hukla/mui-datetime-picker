@@ -338,6 +338,7 @@ function makeSingleRangeField(
                   {showClear && (
                     <IconButton
                       size="small"
+                      color="default"
                       aria-label="Clear"
                       className={joinPickerClasses(
                         pickersClasses.clearButton,

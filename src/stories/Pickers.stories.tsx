@@ -492,3 +492,47 @@ export const AccessibleTimeClockAndViewsToolbar: Story = {
     );
   },
 };
+
+export const HostThemeButtonDefaultsIsolation: Story = {
+  render: () => {
+    const [val, setVal] = useState<ReturnType<typeof dayjs> | null>(
+      dayjs("2026-06-15T10:30")
+    );
+    const hostileTheme = createTheme({
+      components: {
+        MuiButton: {
+          defaultProps: {
+            variant: "contained",
+            color: "primary",
+            disableElevation: true,
+          },
+        },
+        MuiIconButton: {
+          defaultProps: {
+            color: "primary",
+          },
+        },
+      },
+    });
+    return (
+      <ThemeProvider theme={hostileTheme}>
+        <Stack spacing={3} alignItems="flex-start">
+          <Typography variant="body2" color="text.secondary">
+            Theme sets MuiButton.defaultProps = contained/primary and MuiIconButton.defaultProps = primary. Internal picker chrome stays isolated:
+          </Typography>
+          <Stack direction={{ xs: "column", md: "row" }} spacing={4} alignItems="flex-start">
+            <StaticDatePicker
+              displayStaticWrapperAs="mobile"
+              value={val}
+              onChange={setVal}
+              slotProps={{
+                actionBar: { actions: ["clear", "today", "cancel", "accept"] },
+              }}
+            />
+            <TimeClock value={val} onChange={setVal} ampm={false} />
+          </Stack>
+        </Stack>
+      </ThemeProvider>
+    );
+  },
+};

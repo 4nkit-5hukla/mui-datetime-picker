@@ -171,6 +171,7 @@ function createTimePicker(
                   !disableOpenPicker && !isMobile ? (
                     <IconButton
                       size="small"
+                      color="default"
                       aria-label={localeText.openTimePickerDialogue}
                       className={joinPickerClasses(
                         pickersClasses.openPickerButton,

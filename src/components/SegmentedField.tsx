@@ -244,6 +244,7 @@ export function SegmentedField<TDate = any, TError = any>({
         {showClear && (
           <IconButton
             size="small"
+            color="default"
             aria-label="Clear"
             className={joinPickerClasses(
               pickersClasses.clearButton,

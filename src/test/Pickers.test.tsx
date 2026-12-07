@@ -765,4 +765,74 @@ describe("mui-datetime-picker components", () => {
       "June 15"
     );
   });
+
+  it("isolates internal Buttons and IconButtons from host theme MuiButton/MuiIconButton defaultProps (#37)", () => {
+    const hostileTheme = createTheme({
+      components: {
+        MuiButton: {
+          defaultProps: {
+            variant: "contained",
+            color: "primary",
+            disableElevation: true,
+          },
+        },
+        MuiIconButton: {
+          defaultProps: {
+            color: "primary",
+          },
+        },
+      },
+    });
+
+    // 1. MobileDateTimePicker (clock view) + action bar (clear/today/cancel/accept)
+    const rPicker = render(
+      <ThemeProvider theme={hostileTheme}>
+        <MobileDateTimePicker
+          open
+          ampm={false}
+          defaultValue={dayjs("2026-06-15T10:30")}
+          slotProps={{
+            actionBar: { actions: ["clear", "today", "cancel", "accept"] },
+          }}
+        />
+      </ThemeProvider>
+    );
+
+    const dialog = screen.getByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("tab", { name: "Time view" }));
+
+    const clockButtons = dialog.querySelectorAll(".MuiButton-root");
+    expect(clockButtons.length).toBeGreaterThanOrEqual(6); // hours, minutes, clear, today, cancel, ok
+    clockButtons.forEach((btn) => {
+      expect(btn).not.toHaveClass("MuiButton-contained");
+      expect(btn).toHaveClass("MuiButton-text");
+    });
+
+    // Active time segment (hours = "10") has text colour distinct from its background
+    const hourSegmentBtn = within(dialog).getByRole("button", { name: "10" });
+    const segmentStyle = getComputedStyle(hourSegmentBtn);
+    expect(segmentStyle.color).not.toBe(segmentStyle.backgroundColor);
+
+    dialog.querySelectorAll(".MuiIconButton-root").forEach((iconBtn) => {
+      expect(iconBtn).not.toHaveClass("MuiIconButton-colorPrimary");
+    });
+    rPicker.unmount();
+
+    // 2. DateCalendar (day view header button + prev/next month IconButtons)
+    const rCal = render(
+      <ThemeProvider theme={hostileTheme}>
+        <DateCalendar defaultValue={dayjs("2026-06-15")} />
+      </ThemeProvider>
+    );
+    const calButtons = rCal.container.querySelectorAll(".MuiButton-root");
+    expect(calButtons.length).toBe(1);
+    expect(calButtons[0]).not.toHaveClass("MuiButton-contained");
+    expect(calButtons[0]).toHaveClass("MuiButton-text");
+
+    const calIconBtns = rCal.container.querySelectorAll(".MuiIconButton-root");
+    expect(calIconBtns.length).toBe(2);
+    calIconBtns.forEach((iconBtn) => {
+      expect(iconBtn).not.toHaveClass("MuiIconButton-colorPrimary");
+    });
+  });
 });

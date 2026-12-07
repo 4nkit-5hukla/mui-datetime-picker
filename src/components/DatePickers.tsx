@@ -181,6 +181,7 @@ function createDatePicker(
                   !disableOpenPicker && !isMobile ? (
                     <IconButton
                       size="small"
+                      color="default"
                       aria-label={localeText.openDatePickerDialogue}
                       className={joinPickerClasses(
                         pickersClasses.openPickerButton,

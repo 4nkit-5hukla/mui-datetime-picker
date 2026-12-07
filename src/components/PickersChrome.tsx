@@ -61,28 +61,52 @@ export function PickersActionBar({
       {actions.map((action) => {
         if (action === "clear") {
           return (
-            <Button key={action} size="small" onClick={onClear}>
+            <Button
+              key={action}
+              size="small"
+              variant="text"
+              color="primary"
+              onClick={onClear}
+            >
               {localeText.clearButtonLabel}
             </Button>
           );
         }
         if (action === "today") {
           return (
-            <Button key={action} size="small" onClick={onSetToday}>
+            <Button
+              key={action}
+              size="small"
+              variant="text"
+              color="primary"
+              onClick={onSetToday}
+            >
               {localeText.todayButtonLabel}
             </Button>
           );
         }
         if (action === "cancel") {
           return (
-            <Button key={action} size="small" color="inherit" onClick={onCancel}>
+            <Button
+              key={action}
+              size="small"
+              variant="text"
+              color="inherit"
+              onClick={onCancel}
+            >
               {localeText.cancelButtonLabel}
             </Button>
           );
         }
         if (action === "accept") {
           return (
-            <Button key={action} size="small" variant="text" onClick={onAccept}>
+            <Button
+              key={action}
+              size="small"
+              variant="text"
+              color="primary"
+              onClick={onAccept}
+            >
               {localeText.okButtonLabel}
             </Button>
           );
@@ -187,6 +211,8 @@ export function PickersShortcuts<TValue = any>({
             key={item.label}
             label={item.label}
             size="small"
+            variant="filled"
+            color="default"
             clickable
             onClick={() => onChange(item.getValue({ isValid }))}
           />

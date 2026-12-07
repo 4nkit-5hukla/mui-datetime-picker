@@ -302,6 +302,7 @@ export function DateRangeCalendar<TDate = any>(
               {mIdx === 0 ? (
                 <IconButton
                   size="small"
+                  color="default"
                   aria-label={localeText.previousMonth}
                   disabled={isPrevDisabled}
                   onClick={() => changeBaseMonth(-1)}
@@ -323,6 +324,7 @@ export function DateRangeCalendar<TDate = any>(
               {mIdx === monthsToRender.length - 1 ? (
                 <IconButton
                   size="small"
+                  color="default"
                   aria-label={localeText.nextMonth}
                   disabled={isNextDisabled}
                   onClick={() => changeBaseMonth(1)}

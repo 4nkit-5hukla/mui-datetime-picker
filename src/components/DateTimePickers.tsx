@@ -227,6 +227,7 @@ function createDateTimePicker(
                   !disableOpenPicker && !isMobile ? (
                     <IconButton
                       size="small"
+                      color="default"
                       aria-label={localeText.openDatePickerDialogue}
                       className={joinPickerClasses(
                         pickersClasses.openPickerButton,
@@ -255,6 +256,8 @@ function createDateTimePicker(
                   value={activeTab}
                   onChange={(_, v) => setActiveTab(v)}
                   variant="fullWidth"
+                  textColor="primary"
+                  indicatorColor="primary"
                   className={joinPickerClasses(
                     pickersClasses.tabs,
                     props.classes?.tabs

@@ -321,6 +321,8 @@ export function TimeClock<TDate = any>(inProps: TimeClockProps<TDate>) {
         <Stack direction="row" spacing={0.5} sx={{ alignItems: "baseline" }}>
           <Button
             size="small"
+            variant="text"
+            color="inherit"
             onClick={() => setView("hours")}
             sx={{
               minWidth: 0,
@@ -338,6 +340,8 @@ export function TimeClock<TDate = any>(inProps: TimeClockProps<TDate>) {
           </Typography>
           <Button
             size="small"
+            variant="text"
+            color="inherit"
             onClick={() => setView("minutes")}
             sx={{
               minWidth: 0,
@@ -357,6 +361,8 @@ export function TimeClock<TDate = any>(inProps: TimeClockProps<TDate>) {
               </Typography>
               <Button
                 size="small"
+                variant="text"
+                color="inherit"
                 onClick={() => setView("seconds")}
                 sx={{
                   minWidth: 0,
@@ -380,6 +386,7 @@ export function TimeClock<TDate = any>(inProps: TimeClockProps<TDate>) {
             <Button
               size="small"
               variant={!isPm ? "contained" : "text"}
+              color="primary"
               onClick={() =>
                 isPm && commit(adapter.setHours(activeDate, hours24 - 12))
               }
@@ -390,6 +397,7 @@ export function TimeClock<TDate = any>(inProps: TimeClockProps<TDate>) {
             <Button
               size="small"
               variant={isPm ? "contained" : "text"}
+              color="primary"
               onClick={() =>
                 !isPm && commit(adapter.setHours(activeDate, hours24 + 12))
               }
@@ -655,6 +663,7 @@ export function TimeClock<TDate = any>(inProps: TimeClockProps<TDate>) {
         >
           <IconButton
             size="small"
+            color="default"
             aria-label="Previous time view"
             disabled={timeIdx <= 0}
             onClick={() => setView(views[timeIdx - 1])}
@@ -663,6 +672,7 @@ export function TimeClock<TDate = any>(inProps: TimeClockProps<TDate>) {
           </IconButton>
           <IconButton
             size="small"
+            color="default"
             aria-label="Next time view"
             disabled={timeIdx < 0 || timeIdx >= views.length - 1}
             onClick={() => setView(views[timeIdx + 1])}
