@@ -6,8 +6,13 @@ import { usePickerAdapter } from "../context/LocalizationProvider";
 import { joinPickerClasses, pickersClasses } from "../engine/classes";
 import type { DatePickerProps, DateValidationError } from "../engine/types";
 import { validateDate } from "../engine/validation";
+import {
+  resolveDefaultOpenTo,
+  resolveDefaultPickerFormat,
+} from "../engine/viewsFormat";
 import { DateCalendar } from "./DateCalendar";
 import { PickerShell, type PickerDisplayMode } from "./PickerShell";
+import { renderCustomFieldSlot } from "./renderFieldSlot";
 import { SegmentedField } from "./SegmentedField";
 
 function createDatePicker(
@@ -32,18 +37,21 @@ function createDatePicker(
       onChange,
       onAccept,
       onError,
-      format = "MM/DD/YYYY",
+      format: propFormat,
       closeOnSelect = displayMode !== "mobile" && displayMode !== "static",
       disableOpenPicker = false,
       desktopModeMediaQuery,
+      displayStaticWrapperAs = "mobile",
       open: controlledOpen,
       defaultOpen,
       onOpen,
       onClose,
       views = ["year", "day"],
-      openTo = "day",
+      openTo: propOpenTo,
       view,
       onViewChange,
+      onMonthChange,
+      onYearChange,
       minDate,
       maxDate,
       disablePast,
@@ -63,6 +71,9 @@ function createDatePicker(
       disabled = false,
       readOnly = false,
     } = props;
+
+    const format = resolveDefaultPickerFormat("date", views, false, propFormat);
+    const openTo = resolveDefaultOpenTo(views, propOpenTo);
 
     const [uncontrolledValue, setUncontrolledValue] = useState<TDate | null>(
       defaultValue
@@ -93,6 +104,7 @@ function createDatePicker(
       <PickerShell<TDate | null>
         mode={displayMode}
         desktopModeMediaQuery={desktopModeMediaQuery}
+        displayStaticWrapperAs={displayStaticWrapperAs}
         open={isOpen}
         onOpen={() => {
           setDraftValue(value);
@@ -117,6 +129,13 @@ function createDatePicker(
         toolbarTitle={localeText.datePickerToolbarTitle}
         toolbarValue={toolbarVal}
         orientation={orientation}
+        disabled={disabled}
+        readOnly={readOnly}
+        fieldValue={value}
+        fieldFormat={format}
+        fieldLabel={props.label}
+        fieldName={props.name}
+        sx={props.sx}
         className={props.className}
         classes={props.classes}
         slots={slots}
@@ -130,78 +149,101 @@ function createDatePicker(
             onClose?.();
           }
         }}
-        renderField={({ anchorRef, openPicker }) => (
-          <Box ref={anchorRef} sx={{ display: "inline-flex", width: props.fullWidth ? "100%" : undefined }}>
-            <SegmentedField
-              {...props}
-              className={undefined}
-              adapter={adapter}
-              value={value}
-              effectiveFormat={format}
-              validationError={err}
-              onChange={(next) => commit(next)}
-              endAdornment={
-                !disableOpenPicker ? (
-                  <IconButton
-                    size="small"
-                    aria-label={localeText.openDatePickerDialogue}
-                    className={joinPickerClasses(
-                      pickersClasses.openPickerButton,
-                      props.classes?.openPickerButton
-                    )}
-                    disabled={disabled || readOnly}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      openPicker();
-                    }}
-                  >
-                    <OpenIcon fontSize="small" />
-                  </IconButton>
-                ) : undefined
-              }
-            />
-          </Box>
-        )}
+        renderField={({ anchorRef, openPicker, isMobile }) =>
+          slots?.field ? (
+            renderCustomFieldSlot(
+              slots.field,
+              anchorRef,
+              props,
+              slotProps?.field
+            )
+          ) : (
+            <Box
+              ref={anchorRef}
+              sx={{
+                display: "inline-flex",
+                width: props.fullWidth ? "100%" : undefined,
+              }}
+            >
+              <SegmentedField
+                {...props}
+                className={undefined}
+                adapter={adapter}
+                value={value}
+                effectiveFormat={format}
+                validationError={err}
+                mobileReadOnly={isMobile}
+                onOpenPicker={openPicker}
+                onChange={(next) => commit(next)}
+                endAdornment={
+                  !disableOpenPicker && !isMobile ? (
+                    <IconButton
+                      size="small"
+                      aria-label={localeText.openDatePickerDialogue}
+                      className={joinPickerClasses(
+                        pickersClasses.openPickerButton,
+                        props.classes?.openPickerButton
+                      )}
+                      disabled={disabled || readOnly}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        openPicker();
+                      }}
+                    >
+                      <OpenIcon fontSize="small" />
+                    </IconButton>
+                  ) : undefined
+                }
+              />
+            </Box>
+          )
+        }
       >
-        <DateCalendar
-          value={displayMode === "mobile" ? draftValue : value}
-          onChange={(picked) => {
-            setDraftValue(picked);
-            if (displayMode !== "mobile") {
-              commit(picked, closeOnSelect);
-              if (closeOnSelect) {
-                if (controlledOpen === undefined) setOpenState(false);
-                onClose?.();
+        {({ isMobile }) => (
+          <DateCalendar
+            value={isMobile ? draftValue : value}
+            onChange={(picked, selectionState) => {
+              setDraftValue(picked);
+              if (!isMobile) {
+                const shouldClose =
+                  closeOnSelect && selectionState !== "partial";
+                commit(picked, shouldClose);
+                if (shouldClose) {
+                  if (controlledOpen === undefined) setOpenState(false);
+                  onClose?.();
+                }
               }
-            }
-          }}
-          views={views}
-          openTo={openTo}
-          view={view}
-          onViewChange={onViewChange}
-          minDate={minDate}
-          maxDate={maxDate}
-          disablePast={disablePast}
-          disableFuture={disableFuture}
-          shouldDisableDate={shouldDisableDate}
-          shouldDisableMonth={shouldDisableMonth}
-          shouldDisableYear={shouldDisableYear}
-          showDaysOutsideCurrentMonth={showDaysOutsideCurrentMonth}
-          displayWeekNumber={displayWeekNumber}
-          fixedWeekNumber={fixedWeekNumber}
-          yearsOrder={yearsOrder}
-          monthsPerRow={monthsPerRow}
-          yearsPerRow={yearsPerRow}
-          disabled={disabled}
-          readOnly={readOnly}
-          adapter={props.adapter}
-          dateAdapter={props.dateAdapter}
-          locale={props.locale}
-          timezone={props.timezone}
-          classes={props.classes}
-          slots={slots}
-          slotProps={slotProps}
-        />
+            }}
+            views={views}
+            openTo={openTo}
+            view={view}
+            onViewChange={onViewChange}
+            onMonthChange={onMonthChange}
+            onYearChange={onYearChange}
+            minDate={minDate}
+            maxDate={maxDate}
+            disablePast={disablePast}
+            disableFuture={disableFuture}
+            shouldDisableDate={shouldDisableDate}
+            shouldDisableMonth={shouldDisableMonth}
+            shouldDisableYear={shouldDisableYear}
+            showDaysOutsideCurrentMonth={showDaysOutsideCurrentMonth}
+            displayWeekNumber={displayWeekNumber}
+            fixedWeekNumber={fixedWeekNumber}
+            yearsOrder={yearsOrder}
+            monthsPerRow={monthsPerRow}
+            yearsPerRow={yearsPerRow}
+            disabled={disabled}
+            readOnly={readOnly}
+            adapter={props.adapter}
+            dateAdapter={props.dateAdapter}
+            locale={props.locale}
+            timezone={props.timezone}
+            classes={props.classes}
+            slots={slots}
+            slotProps={slotProps}
+          />
+        )}
       </PickerShell>
     );
   };

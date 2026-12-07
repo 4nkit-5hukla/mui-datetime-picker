@@ -15,7 +15,10 @@ import ArrowForwardIcon from "@mui/icons-material/ArrowForward";
 import { usePickerAdapter } from "../context/LocalizationProvider";
 import { joinPickerClasses, pickersClasses } from "../engine/classes";
 import type { TimeClockProps, TimeView } from "../engine/types";
-import { validateTime } from "../engine/validation";
+import {
+  getEffectiveTimeBoundsForDate,
+  isClockSlotValid,
+} from "../engine/validation";
 
 const CLOCK_SIZE = 220;
 const CLOCK_CENTER = CLOCK_SIZE / 2;
@@ -44,6 +47,8 @@ export function TimeClock<TDate = any>(inProps: TimeClockProps<TDate>) {
     minutesStep = 1,
     minTime,
     maxTime,
+    minDateTime,
+    maxDateTime,
     disablePast,
     disableFuture,
     shouldDisableTime,
@@ -127,16 +132,57 @@ export function TimeClock<TDate = any>(inProps: TimeClockProps<TDate>) {
       next = adapter.setSeconds(activeDate, secVal);
     }
 
-    const err = validateTime(adapter, next, {
+    const valid = isClockSlotValid(adapter, next, activeView, {
       minTime,
       maxTime,
+      minDateTime,
+      maxDateTime,
       disablePast,
       disableFuture,
       shouldDisableTime,
       minutesStep,
     });
-    if (!err) {
-      commit(next, isCommit);
+    if (valid) {
+      let adjusted = next;
+      if (activeView === "hours") {
+        const bounds = getEffectiveTimeBoundsForDate(adapter, next, {
+          minTime,
+          maxTime,
+          minDateTime,
+          maxDateTime,
+        });
+        const nextMin =
+          adapter.getHours(next) * 60 + adapter.getMinutes(next);
+        if (bounds.minTime && adapter.isValid(bounds.minTime)) {
+          const minMin =
+            adapter.getHours(bounds.minTime) * 60 +
+            adapter.getMinutes(bounds.minTime);
+          if (
+            adapter.getHours(next) === adapter.getHours(bounds.minTime) &&
+            nextMin < minMin
+          ) {
+            adjusted = adapter.setMinutes(
+              next,
+              adapter.getMinutes(bounds.minTime)
+            );
+          }
+        }
+        if (bounds.maxTime && adapter.isValid(bounds.maxTime)) {
+          const maxMin =
+            adapter.getHours(bounds.maxTime) * 60 +
+            adapter.getMinutes(bounds.maxTime);
+          if (
+            adapter.getHours(next) === adapter.getHours(bounds.maxTime) &&
+            nextMin > maxMin
+          ) {
+            adjusted = adapter.setMinutes(
+              next,
+              adapter.getMinutes(bounds.maxTime)
+            );
+          }
+        }
+      }
+      commit(adjusted, isCommit);
     }
   };
 
@@ -357,10 +403,44 @@ export function TimeClock<TDate = any>(inProps: TimeClockProps<TDate>) {
             (activeView === "minutes" && minutes === num) ||
             (activeView === "seconds" && seconds === num);
 
+          const candidate =
+            activeView === "hours"
+              ? adapter.setHours(
+                  activeDate,
+                  is12h
+                    ? isPm
+                      ? num === 12
+                        ? 12
+                        : num + 12
+                      : num === 12
+                        ? 0
+                        : num
+                    : num
+                )
+              : activeView === "minutes"
+                ? adapter.setMinutes(activeDate, num)
+                : adapter.setSeconds(activeDate, num);
+          const slotDisabled = !isClockSlotValid(
+            adapter,
+            candidate,
+            activeView,
+            {
+              minTime,
+              maxTime,
+              minDateTime,
+              maxDateTime,
+              disablePast,
+              disableFuture,
+              shouldDisableTime,
+              minutesStep,
+            }
+          );
+
           return (
             <Typography
               key={num}
               variant="body2"
+              aria-disabled={slotDisabled || undefined}
               sx={{
                 position: "absolute",
                 left: x - 14,
@@ -372,7 +452,11 @@ export function TimeClock<TDate = any>(inProps: TimeClockProps<TDate>) {
                 borderRadius: "50%",
                 fontWeight: isSelected ? 700 : 400,
                 bgcolor: isSelected ? "primary.main" : "transparent",
-                color: isSelected ? "primary.contrastText" : "text.primary",
+                color: isSelected
+                  ? "primary.contrastText"
+                  : slotDisabled
+                    ? "text.disabled"
+                    : "text.primary",
                 pointerEvents: "none",
               }}
             >
@@ -389,10 +473,27 @@ export function TimeClock<TDate = any>(inProps: TimeClockProps<TDate>) {
             const x = CLOCK_CENTER + Math.cos(rad) * INNER_RADIUS;
             const y = CLOCK_CENTER + Math.sin(rad) * INNER_RADIUS;
             const isSelected = hours24 === num;
+            const candidate = adapter.setHours(activeDate, num);
+            const slotDisabled = !isClockSlotValid(
+              adapter,
+              candidate,
+              "hours",
+              {
+                minTime,
+                maxTime,
+                minDateTime,
+                maxDateTime,
+                disablePast,
+                disableFuture,
+                shouldDisableTime,
+                minutesStep,
+              }
+            );
             return (
               <Typography
                 key={num}
                 variant="caption"
+                aria-disabled={slotDisabled || undefined}
                 sx={{
                   position: "absolute",
                   left: x - 12,
@@ -404,7 +505,11 @@ export function TimeClock<TDate = any>(inProps: TimeClockProps<TDate>) {
                   borderRadius: "50%",
                   fontWeight: isSelected ? 700 : 400,
                   bgcolor: isSelected ? "primary.main" : "transparent",
-                  color: isSelected ? "primary.contrastText" : "text.secondary",
+                  color: isSelected
+                    ? "primary.contrastText"
+                    : slotDisabled
+                      ? "text.disabled"
+                      : "text.secondary",
                   pointerEvents: "none",
                 }}
               >

@@ -1,6 +1,10 @@
-import React, { createContext, useContext, useMemo } from "react";
+import React, { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { useThemeProps } from "@mui/material/styles";
-import { resolveAdapter } from "../engine/adapters";
+import {
+  getRegisteredDayjsGlobalLocale,
+  registerDayjsModule,
+  resolveAdapter,
+} from "../engine/adapters";
 import type {
   AdapterProp,
   PickerAdapter,
@@ -70,17 +74,55 @@ export function LocalizationProvider<TDate = any>(
     localeText,
   } = props;
 
-  const effectiveLocale = locale ?? adapterLocale ?? "en-US";
+  const explicitLocale = locale ?? adapterLocale;
   const effectiveAdapterProp = dateAdapter ?? adapter;
+  const [dayjsLoadedTick, setDayjsLoadedTick] = useState(0);
+
+  useEffect(() => {
+    if (
+      explicitLocale ||
+      effectiveAdapterProp !== "dayjs" ||
+      getRegisteredDayjsGlobalLocale()
+    ) {
+      return;
+    }
+    let active = true;
+    import("dayjs")
+      .then((mod: any) => {
+        if (!active) return;
+        const dayjsMod = mod?.default ?? mod;
+        if (dayjsMod && typeof dayjsMod.locale === "function") {
+          registerDayjsModule(dayjsMod);
+          setDayjsLoadedTick((t) => t + 1);
+        }
+      })
+      .catch(() => {
+        // Optional dayjs peer dependency is not installed
+      });
+    return () => {
+      active = false;
+    };
+  }, [explicitLocale, effectiveAdapterProp]);
+
+  const resolvedAdapter = useMemo(
+    () => resolveAdapter<TDate>(effectiveAdapterProp, explicitLocale, timezone),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [effectiveAdapterProp, explicitLocale, timezone, dayjsLoadedTick]
+  );
+  const effectiveLocale =
+    explicitLocale ??
+    resolvedAdapter.locale ??
+    getRegisteredDayjsGlobalLocale() ??
+    "en-US";
 
   const value = useMemo<LocalizationContextValue<TDate>>(
     () => ({
-      adapter: resolveAdapter(effectiveAdapterProp, effectiveLocale, timezone),
+      adapter: resolvedAdapter,
       locale: effectiveLocale,
       timezone,
       localeText: { ...DEFAULT_LOCALE_TEXT, ...localeText },
     }),
-    [effectiveAdapterProp, effectiveLocale, timezone, localeText]
+    [resolvedAdapter, effectiveLocale, timezone, localeText]
   );
 
   return (
@@ -103,7 +145,11 @@ export function usePickerAdapter<TDate = any>(overrides?: {
 }): LocalizationContextValue<TDate> {
   const ctx = useContext(LocalizationContext);
   const overrideProp = overrides?.dateAdapter ?? overrides?.adapter;
-  const locale = overrides?.locale ?? ctx?.locale ?? "en-US";
+  const locale =
+    overrides?.locale ??
+    ctx?.locale ??
+    getRegisteredDayjsGlobalLocale() ??
+    "en-US";
   const timezone = overrides?.timezone ?? ctx?.timezone;
   const mergedLocaleText = useMemo(
     () => ({

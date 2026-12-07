@@ -1,4 +1,7 @@
 import dayjs from "dayjs";
+import "dayjs/locale/fr";
+import "dayjs/locale/zh-cn";
+import "dayjs/locale/pt-br";
 import { DateTime } from "luxon";
 import moment from "moment";
 import { describe, expect, it } from "vitest";
@@ -15,8 +18,11 @@ import {
   stepSectionValue,
 } from "../engine/sections";
 import {
+  extractValidationProps,
+  isClockSlotValid,
   validateDate,
   validateDateRange,
+  validateDateTime,
   validateTime,
 } from "../engine/validation";
 
@@ -125,5 +131,115 @@ describe("Zero-dependency Intl engine & adapters", () => {
     expect(adapter.getDate(incremented)).toBe(18);
     const typedMonth = applySectionNumericInput(adapter, d, sections[0], 11);
     expect(adapter.getMonth(typedMonth)).toBe(10); // 0-indexed November
+  });
+
+  it("extracts MUI validation props via extractValidationProps", () => {
+    const min = new Date(2026, 0, 1);
+    const maxDT = new Date(2026, 0, 10, 14, 30);
+    const extracted = extractValidationProps({
+      label: "Start",
+      text: "Jan 1",
+      variant: "outlined",
+      minDate: min,
+      maxDateTime: maxDT,
+      disablePast: true,
+      minutesStep: 15,
+      timezone: "UTC",
+      onClick: () => {},
+    });
+    expect(extracted).toEqual({
+      minDate: min,
+      maxDateTime: maxDT,
+      disablePast: true,
+      minutesStep: 15,
+      timezone: "UTC",
+    });
+    expect("label" in extracted).toBe(false);
+    expect("text" in extracted).toBe(false);
+  });
+
+  it("validates minDateTime / maxDateTime and clock bounds relative to full datetime", () => {
+    const adapter = resolveAdapter("native");
+    const minDT = new Date(2026, 5, 10, 14, 30);
+    const maxDT = new Date(2026, 5, 12, 16, 15);
+
+    expect(
+      validateDateTime(adapter, new Date(2026, 5, 9, 18, 0), {
+        minDateTime: minDT,
+        maxDateTime: maxDT,
+      })
+    ).toBe("minDate");
+    expect(
+      validateDateTime(adapter, new Date(2026, 5, 10, 14, 15), {
+        minDateTime: minDT,
+        maxDateTime: maxDT,
+      })
+    ).toBe("minDate");
+    expect(
+      validateDateTime(adapter, new Date(2026, 5, 10, 14, 30), {
+        minDateTime: minDT,
+        maxDateTime: maxDT,
+      })
+    ).toBeNull();
+    expect(
+      validateDateTime(adapter, new Date(2026, 5, 12, 16, 45), {
+        minDateTime: minDT,
+        maxDateTime: maxDT,
+      })
+    ).toBe("maxDate");
+    expect(
+      validateDateTime(adapter, new Date(2026, 5, 13, 8, 0), {
+        minDateTime: minDT,
+        maxDateTime: maxDT,
+      })
+    ).toBe("maxDate");
+
+    // Hour 14 on minDT day is still selectable because 14:30..14:59 are valid; hour 13 is disabled
+    expect(
+      isClockSlotValid(adapter, new Date(2026, 5, 10, 13, 0), "hours", {
+        minDateTime: minDT,
+      })
+    ).toBe(false);
+    expect(
+      isClockSlotValid(adapter, new Date(2026, 5, 10, 14, 0), "hours", {
+        minDateTime: minDT,
+      })
+    ).toBe(true);
+    // On a later day (June 11), hour 9 is enabled
+    expect(
+      isClockSlotValid(adapter, new Date(2026, 5, 11, 9, 0), "hours", {
+        minDateTime: minDT,
+      })
+    ).toBe(true);
+  });
+
+  it("uses dayjs global locale and dayjs locale weekStart in AdapterDayjs", () => {
+    const prev = dayjs.locale();
+    try {
+      dayjs.locale("fr");
+      const frAdapter = new AdapterDayjs() as any;
+      expect(frAdapter.locale).toBe("fr");
+      expect(frAdapter.getWeekStart?.()).toBe(1);
+      // 2026-06-10 is Wednesday -> startOfWeek in France is Monday 2026-06-08
+      const wed = dayjs("2026-06-10");
+      expect(frAdapter.startOfWeek(wed).format("YYYY-MM-DD")).toBe(
+        "2026-06-08"
+      );
+
+      const zhAdapter = new AdapterDayjs({ locale: "zh-cn" }) as any;
+      expect(zhAdapter.getWeekStart?.()).toBe(1);
+      expect(zhAdapter.startOfWeek(wed).format("YYYY-MM-DD")).toBe(
+        "2026-06-08"
+      );
+
+      // Brazil starts week on Sunday (0)
+      const brAdapter = new AdapterDayjs({ locale: "pt-br" }) as any;
+      expect(brAdapter.getWeekStart?.()).toBe(0);
+      expect(brAdapter.startOfWeek(wed).format("YYYY-MM-DD")).toBe(
+        "2026-06-07"
+      );
+    } finally {
+      dayjs.locale(prev);
+    }
   });
 });

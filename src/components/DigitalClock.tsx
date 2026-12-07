@@ -14,7 +14,11 @@ import type {
   DigitalClockProps,
   MultiSectionDigitalClockProps,
 } from "../engine/types";
-import { validateTime } from "../engine/validation";
+import {
+  getEffectiveTimeBoundsForDate,
+  isClockSlotValid,
+  validateTime,
+} from "../engine/validation";
 
 export function DigitalClock<TDate = any>(inProps: DigitalClockProps<TDate>) {
   const props = useThemeProps({ props: inProps, name: "MuiDigitalClock" });
@@ -33,6 +37,8 @@ export function DigitalClock<TDate = any>(inProps: DigitalClockProps<TDate>) {
     timeStep = 30,
     minTime,
     maxTime,
+    minDateTime,
+    maxDateTime,
     disablePast,
     disableFuture,
     shouldDisableTime,
@@ -56,9 +62,14 @@ export function DigitalClock<TDate = any>(inProps: DigitalClockProps<TDate>) {
     const list: Array<{ label: string; date: TDate; isDisabled: boolean }> = [];
     for (let m = 0; m < 24 * 60; m += Math.max(1, timeStep)) {
       const candidate = adapter.addMinutes(start, m);
-      const err = validateTime(adapter, candidate, {
+      const bounds = getEffectiveTimeBoundsForDate(adapter, candidate, {
         minTime,
         maxTime,
+        minDateTime,
+        maxDateTime,
+      });
+      const err = validateTime(adapter, candidate, {
+        ...bounds,
         disablePast,
         disableFuture,
         shouldDisableTime,
@@ -77,6 +88,8 @@ export function DigitalClock<TDate = any>(inProps: DigitalClockProps<TDate>) {
     timeStep,
     minTime,
     maxTime,
+    minDateTime,
+    maxDateTime,
     disablePast,
     disableFuture,
     shouldDisableTime,
@@ -159,6 +172,8 @@ export function MultiSectionDigitalClock<TDate = any>(
     timeSteps = { hours: 1, minutes: 5, seconds: 5 },
     minTime,
     maxTime,
+    minDateTime,
+    maxDateTime,
     disablePast,
     disableFuture,
     shouldDisableTime,
@@ -235,9 +250,11 @@ export function MultiSectionDigitalClock<TDate = any>(
                   : h
               : h;
             const candidate = adapter.setHours(current, target24);
-            const err = validateTime(adapter, candidate, {
+            const hourValid = isClockSlotValid(adapter, candidate, "hours", {
               minTime,
               maxTime,
+              minDateTime,
+              maxDateTime,
               disablePast,
               disableFuture,
               shouldDisableTime,
@@ -250,8 +267,49 @@ export function MultiSectionDigitalClock<TDate = any>(
               <ListItemButton
                 key={h}
                 selected={selected}
-                disabled={disabled || Boolean(err)}
-                onClick={() => commit(candidate)}
+                disabled={disabled || !hourValid}
+                onClick={() => {
+                  let adjusted = candidate;
+                  const bounds = getEffectiveTimeBoundsForDate(
+                    adapter,
+                    candidate,
+                    { minTime, maxTime, minDateTime, maxDateTime }
+                  );
+                  const curMin =
+                    adapter.getHours(candidate) * 60 +
+                    adapter.getMinutes(candidate);
+                  if (bounds.minTime && adapter.isValid(bounds.minTime)) {
+                    const minM =
+                      adapter.getHours(bounds.minTime) * 60 +
+                      adapter.getMinutes(bounds.minTime);
+                    if (
+                      adapter.getHours(candidate) ===
+                        adapter.getHours(bounds.minTime) &&
+                      curMin < minM
+                    ) {
+                      adjusted = adapter.setMinutes(
+                        candidate,
+                        adapter.getMinutes(bounds.minTime)
+                      );
+                    }
+                  }
+                  if (bounds.maxTime && adapter.isValid(bounds.maxTime)) {
+                    const maxM =
+                      adapter.getHours(bounds.maxTime) * 60 +
+                      adapter.getMinutes(bounds.maxTime);
+                    if (
+                      adapter.getHours(candidate) ===
+                        adapter.getHours(bounds.maxTime) &&
+                      curMin > maxM
+                    ) {
+                      adjusted = adapter.setMinutes(
+                        candidate,
+                        adapter.getMinutes(bounds.maxTime)
+                      );
+                    }
+                  }
+                  commit(adjusted);
+                }}
                 sx={{ justifyContent: "center", px: 1 }}
               >
                 <Box component="span" sx={{ fontSize: "0.875rem" }}>
@@ -267,9 +325,11 @@ export function MultiSectionDigitalClock<TDate = any>(
         <List dense sx={colSx} aria-label="Minutes">
           {minuteOptions.map((m) => {
             const candidate = adapter.setMinutes(current, m);
-            const err = validateTime(adapter, candidate, {
+            const minValid = isClockSlotValid(adapter, candidate, "minutes", {
               minTime,
               maxTime,
+              minDateTime,
+              maxDateTime,
               disablePast,
               disableFuture,
               shouldDisableTime,
@@ -278,7 +338,7 @@ export function MultiSectionDigitalClock<TDate = any>(
               <ListItemButton
                 key={m}
                 selected={minutes === m}
-                disabled={disabled || Boolean(err)}
+                disabled={disabled || !minValid}
                 onClick={() => commit(candidate)}
                 sx={{ justifyContent: "center", px: 1 }}
               >
@@ -295,11 +355,20 @@ export function MultiSectionDigitalClock<TDate = any>(
         <List dense sx={colSx} aria-label="Seconds">
           {secondOptions.map((s) => {
             const candidate = adapter.setSeconds(current, s);
+            const secValid = isClockSlotValid(adapter, candidate, "seconds", {
+              minTime,
+              maxTime,
+              minDateTime,
+              maxDateTime,
+              disablePast,
+              disableFuture,
+              shouldDisableTime,
+            });
             return (
               <ListItemButton
                 key={s}
                 selected={seconds === s}
-                disabled={disabled}
+                disabled={disabled || !secValid}
                 onClick={() => commit(candidate)}
                 sx={{ justifyContent: "center", px: 1 }}
               >
@@ -316,11 +385,26 @@ export function MultiSectionDigitalClock<TDate = any>(
         <List dense sx={colSx} aria-label="Meridiem">
           {(["AM", "PM"] as const).map((period) => {
             const selected = period === "PM" ? isPm : !isPm;
+            const periodHours =
+              period === "AM"
+                ? [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+                : [12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23];
+            const periodValid = periodHours.some((h) =>
+              isClockSlotValid(adapter, adapter.setHours(current, h), "hours", {
+                minTime,
+                maxTime,
+                minDateTime,
+                maxDateTime,
+                disablePast,
+                disableFuture,
+                shouldDisableTime,
+              })
+            );
             return (
               <ListItemButton
                 key={period}
                 selected={selected}
-                disabled={disabled}
+                disabled={disabled || !periodValid}
                 onClick={() => {
                   const next24 =
                     period === "PM"

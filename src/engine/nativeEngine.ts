@@ -5,11 +5,136 @@
 const pad2 = (n: number): string => String(n).padStart(2, "0");
 const pad4 = (n: number): string => String(n).padStart(4, "0");
 
+const MONDAY_START_LOCALES = new Set([
+  "be",
+  "bg",
+  "ca",
+  "cs",
+  "da",
+  "de",
+  "el",
+  "es",
+  "et",
+  "fi",
+  "fr",
+  "hr",
+  "hu",
+  "it",
+  "lt",
+  "lv",
+  "nb",
+  "nl",
+  "nn",
+  "no",
+  "pl",
+  "pt",
+  "pt-br",
+  "ro",
+  "ru",
+  "sk",
+  "sl",
+  "sr",
+  "sv",
+  "tr",
+  "uk",
+  "vi",
+  "zh",
+  "zh-cn",
+  "zh-hk",
+  "zh-tw",
+  "en-gb",
+  "en-in",
+  "en-au",
+]);
+
+const SATURDAY_START_LOCALES = new Set(["ar", "fa"]);
+
+/**
+ * Normalizes dayjs-style lowercase locale codes (e.g. `"zh-cn"`, `"pt-br"`)
+ * into valid BCP-47 tags accepted by `Intl.DateTimeFormat` / `Intl.Locale`.
+ */
+export function normalizeIntlLocale(locale = "en-US"): string {
+  const cleaned = String(locale || "en-US").trim().replace(/_/g, "-");
+  if (!cleaned) return "en-US";
+  const parts = cleaned.split("-");
+  const candidate =
+    parts.length === 2
+      ? `${parts[0].toLowerCase()}-${parts[1].length === 2 ? parts[1].toUpperCase() : parts[1]}`
+      : parts[0].toLowerCase();
+  try {
+    new Intl.DateTimeFormat(candidate);
+    return candidate;
+  } catch {
+    try {
+      new Intl.DateTimeFormat(parts[0].toLowerCase());
+      return parts[0].toLowerCase();
+    } catch {
+      return "en-US";
+    }
+  }
+}
+
+/**
+ * Resolves the first day of the week (`0` = Sunday .. `6` = Saturday)
+ * from dayjs locale metadata (`weekStart` / `localeData().firstDayOfWeek()`),
+ * `Intl.Locale.getWeekInfo()`, or standard CLDR defaults.
+ */
+export function getFirstDayOfWeek(
+  locale = "en-US",
+  dayjsModule?: any
+): number {
+  const lower = String(locale || "en-US").trim().toLowerCase().replace(/_/g, "-");
+  const base = lower.split("-")[0];
+
+  if (dayjsModule) {
+    const lsEntry = dayjsModule.Ls?.[lower] ?? dayjsModule.Ls?.[base];
+    if (lsEntry && typeof lsEntry.weekStart === "number") {
+      return ((lsEntry.weekStart % 7) + 7) % 7;
+    }
+    try {
+      const sample = dayjsModule();
+      const locSample =
+        typeof sample?.locale === "function" ? sample.locale(lower) : sample;
+      const firstDay = locSample?.localeData?.()?.firstDayOfWeek?.();
+      if (typeof firstDay === "number" && !Number.isNaN(firstDay)) {
+        return ((firstDay % 7) + 7) % 7;
+      }
+    } catch {
+      // ignore optional localeData errors
+    }
+  }
+
+  const intlTag = normalizeIntlLocale(lower);
+  try {
+    const locObj = new (Intl as any).Locale(intlTag);
+    const weekInfo =
+      typeof locObj.getWeekInfo === "function"
+        ? locObj.getWeekInfo()
+        : locObj.weekInfo;
+    if (weekInfo && typeof weekInfo.firstDay === "number") {
+      // Intl weekInfo uses 1=Mon..7=Sun
+      return weekInfo.firstDay === 7 ? 0 : weekInfo.firstDay % 7;
+    }
+  } catch {
+    // Fallback below if Intl.Locale weekInfo is unavailable
+  }
+
+  if (MONDAY_START_LOCALES.has(lower) || MONDAY_START_LOCALES.has(base)) {
+    return 1;
+  }
+  if (SATURDAY_START_LOCALES.has(lower) || SATURDAY_START_LOCALES.has(base)) {
+    return 6;
+  }
+  return 0;
+}
+
 export function getMonthNames(
   locale = "en-US",
   style: "short" | "long" = "long"
 ): string[] {
-  const fmt = new Intl.DateTimeFormat(locale, { month: style });
+  const fmt = new Intl.DateTimeFormat(normalizeIntlLocale(locale), {
+    month: style,
+  });
   return Array.from({ length: 12 }, (_, m) =>
     fmt.format(new Date(2024, m, 15))
   );
@@ -17,17 +142,20 @@ export function getMonthNames(
 
 export function getWeekdayNames(
   locale = "en-US",
-  style: "narrow" | "short" | "long" = "narrow"
+  style: "narrow" | "short" | "long" = "narrow",
+  weekStart = 0
 ): string[] {
-  const fmt = new Intl.DateTimeFormat(locale, { weekday: style });
-  // 2024-01-07 is a Sunday
+  const fmt = new Intl.DateTimeFormat(normalizeIntlLocale(locale), {
+    weekday: style,
+  });
+  // 2024-01-07 is a Sunday (weekday = 0)
   return Array.from({ length: 7 }, (_, d) =>
-    fmt.format(new Date(2024, 0, 7 + d))
+    fmt.format(new Date(2024, 0, 7 + ((weekStart + d) % 7)))
   );
 }
 
 export function is12HourLocale(locale = "en-US"): boolean {
-  const parts = new Intl.DateTimeFormat(locale, {
+  const parts = new Intl.DateTimeFormat(normalizeIntlLocale(locale), {
     hour: "numeric",
   }).formatToParts(new Date(2024, 0, 1, 13, 0));
   return parts.some((p) => p.type === "dayPeriod");
@@ -115,6 +243,7 @@ export function formatWithTokens(
   timezone?: string
 ): string {
   if (Number.isNaN(date.getTime())) return "";
+  const resolvedLocale = normalizeIntlLocale(locale);
   const p = extractZonedParts(date, timezone);
   const h12 = p.hours % 12 || 12;
   const ampm = p.hours >= 12 ? "PM" : "AM";
@@ -126,9 +255,9 @@ export function formatWithTokens(
       case "YY":
         return pad2(p.year % 100);
       case "MMMM":
-        return getMonthNames(locale, "long")[p.month] ?? "";
+        return getMonthNames(resolvedLocale, "long")[p.month] ?? "";
       case "MMM":
-        return getMonthNames(locale, "short")[p.month] ?? "";
+        return getMonthNames(resolvedLocale, "short")[p.month] ?? "";
       case "MM":
         return pad2(p.month + 1);
       case "M":
@@ -138,9 +267,9 @@ export function formatWithTokens(
       case "D":
         return String(p.day);
       case "dddd":
-        return getWeekdayNames(locale, "long")[p.weekday] ?? "";
+        return getWeekdayNames(resolvedLocale, "long")[p.weekday] ?? "";
       case "ddd":
-        return getWeekdayNames(locale, "short")[p.weekday] ?? "";
+        return getWeekdayNames(resolvedLocale, "short")[p.weekday] ?? "";
       case "HH":
         return pad2(p.hours);
       case "H":

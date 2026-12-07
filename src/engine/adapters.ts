@@ -2,10 +2,12 @@ import {
   extractZonedParts,
   formatWithTokens,
   getDaysInMonth,
+  getFirstDayOfWeek,
   getISOWeekNumber,
   getMonthNames,
   getWeekdayNames,
   is12HourLocale,
+  normalizeIntlLocale,
   parseWithTokens,
 } from "./nativeEngine";
 import type { AdapterClass, AdapterProp, PickerAdapter } from "./types";
@@ -123,10 +125,28 @@ export function toNativeDate(value: any): Date {
   return new Date(NaN);
 }
 
+let registeredDayjsModule: any = null;
+
+export function registerDayjsModule(dayjsMod: any): void {
+  if (dayjsMod) {
+    registeredDayjsModule = dayjsMod;
+  }
+}
+
+export function getRegisteredDayjsGlobalLocale(): string | undefined {
+  try {
+    const loc = registeredDayjsModule?.locale?.();
+    return typeof loc === "string" && loc ? loc : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export interface CreateAdapterOptions {
   lib: string;
   locale?: string;
   timezone?: string;
+  dayjsInstance?: any;
   /** Optional library factory: `(date: Date) => TDate` */
   fromDate?: (date: Date) => any;
 }
@@ -134,7 +154,18 @@ export interface CreateAdapterOptions {
 export function createPickerAdapter<TDate = any>(
   options: CreateAdapterOptions
 ): PickerAdapter<TDate> {
-  const { lib, locale = "en-US", timezone, fromDate } = options;
+  const { lib, timezone, dayjsInstance, fromDate } = options;
+  const activeDayjs = dayjsInstance ?? registeredDayjsModule;
+  const rawLocale =
+    options.locale ||
+    (lib === "dayjs" ? activeDayjs?.locale?.() : undefined) ||
+    "en-US";
+  const locale = rawLocale;
+  const intlLocale = normalizeIntlLocale(rawLocale);
+  const weekStart = getFirstDayOfWeek(
+    rawLocale,
+    lib === "dayjs" ? activeDayjs : undefined
+  );
 
   let rememberedRef: any = null;
 
@@ -190,7 +221,7 @@ export function createPickerAdapter<TDate = any>(
     lib,
     locale,
     timezone,
-    is12HourCycleInCurrentLocale: () => is12HourLocale(locale),
+    is12HourCycleInCurrentLocale: () => is12HourLocale(intlLocale),
     date: (value?: any) => {
       if (value === null) return null;
       const d = value === undefined ? new Date() : toJs(value);
@@ -203,9 +234,9 @@ export function createPickerAdapter<TDate = any>(
       if (v === null || v === undefined) return false;
       return !Number.isNaN(toJs(v).getTime());
     },
-    format: (v, fmt) => formatWithTokens(toJs(v), fmt, locale, timezone),
+    format: (v, fmt) => formatWithTokens(toJs(v), fmt, intlLocale, timezone),
     parse: (text, fmt) => {
-      const parsed = parseWithTokens(text, fmt, locale);
+      const parsed = parseWithTokens(text, fmt, intlLocale);
       return parsed ? wrap(parsed) : null;
     },
     getYear: (v) => extractZonedParts(toJs(v), timezone).year,
@@ -254,7 +285,8 @@ export function createPickerAdapter<TDate = any>(
       }),
     startOfWeek: (v) =>
       mutate(v, (d) => {
-        d.setDate(d.getDate() - d.getDay());
+        const diff = (d.getDay() - weekStart + 7) % 7;
+        d.setDate(d.getDate() - diff);
         d.setHours(0, 0, 0, 0);
       }),
     startOfDay: (v) => mutate(v, (d) => d.setHours(0, 0, 0, 0)),
@@ -284,13 +316,15 @@ export function createPickerAdapter<TDate = any>(
       return getDaysInMonth(d.getFullYear(), d.getMonth());
     },
     getWeekNumber: (v) => getISOWeekNumber(toJs(v)),
-    getWeekdays: (style = "narrow") => getWeekdayNames(locale, style),
-    getMonthNames: (style = "long") => getMonthNames(locale, style),
+    getWeekStart: () => weekStart,
+    getWeekdays: (style = "narrow") => getWeekdayNames(intlLocale, style, weekStart),
+    getMonthNames: (style = "long") => getMonthNames(intlLocale, style),
   };
 
   return adapter;
 }
 
+export interface AdapterNative extends PickerAdapter<Date> {}
 export class AdapterNative {
   constructor(opts?: { locale?: string; timezone?: string }) {
     return createPickerAdapter({
@@ -301,19 +335,30 @@ export class AdapterNative {
   }
 }
 
+export interface AdapterDayjs extends PickerAdapter<any> {}
 export class AdapterDayjs {
   constructor(opts?: { locale?: string; timezone?: string; instance?: any }) {
-    const dayjsFn = opts?.instance;
+    const dayjsFn = opts?.instance ?? registeredDayjsModule;
+    const resolvedLocale = opts?.locale || dayjsFn?.locale?.() || "en";
     return createPickerAdapter({
       lib: "dayjs",
-      locale: opts?.locale,
+      locale: resolvedLocale,
       timezone: opts?.timezone,
+      dayjsInstance: dayjsFn,
       fromDate:
-        typeof dayjsFn === "function" ? (d) => dayjsFn(d) : undefined,
+        typeof dayjsFn === "function"
+          ? (d) => {
+              const inst = dayjsFn(d);
+              return typeof inst?.locale === "function"
+                ? inst.locale(resolvedLocale)
+                : inst;
+            }
+          : undefined,
     }) as any;
   }
 }
 
+export interface AdapterLuxon extends PickerAdapter<any> {}
 export class AdapterLuxon {
   constructor(opts?: { locale?: string; timezone?: string; instance?: any }) {
     const DateTimeCls = opts?.instance;
@@ -329,6 +374,7 @@ export class AdapterLuxon {
   }
 }
 
+export interface AdapterDateFns extends PickerAdapter<Date> {}
 export class AdapterDateFns {
   constructor(opts?: { locale?: string; timezone?: string }) {
     return createPickerAdapter({
@@ -340,6 +386,7 @@ export class AdapterDateFns {
   }
 }
 
+export interface AdapterMoment extends PickerAdapter<any> {}
 export class AdapterMoment {
   constructor(opts?: { locale?: string; timezone?: string; instance?: any }) {
     const momentFn = opts?.instance;
@@ -355,7 +402,7 @@ export class AdapterMoment {
 
 export function resolveAdapter<TDate = any>(
   adapterProp: AdapterProp<TDate> = "dayjs",
-  locale = "en-US",
+  locale?: string,
   timezone?: string
 ): PickerAdapter<TDate> {
   if (typeof adapterProp === "function") {

@@ -18,6 +18,8 @@ export interface PickersClasses {
   tabs: string;
   calendar: string;
   calendarHeader: string;
+  dayCalendar: string;
+  monthContainer: string;
   weekDayLabel: string;
   weekNumber: string;
   day: string;
@@ -60,6 +62,8 @@ export const pickersClasses: PickersClasses = {
   tabs: getPickersUtilityClass("tabs"),
   calendar: getPickersUtilityClass("calendar"),
   calendarHeader: getPickersUtilityClass("calendarHeader"),
+  dayCalendar: getPickersUtilityClass("dayCalendar"),
+  monthContainer: getPickersUtilityClass("monthContainer"),
   weekDayLabel: getPickersUtilityClass("weekDayLabel"),
   weekNumber: getPickersUtilityClass("weekNumber"),
   day: getPickersUtilityClass("day"),

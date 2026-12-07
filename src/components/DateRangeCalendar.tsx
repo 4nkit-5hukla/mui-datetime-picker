@@ -27,6 +27,10 @@ export function DateRangeCalendar<TDate = any>(
     value: controlledValue,
     defaultValue = [null, null],
     onChange,
+    onMonthChange,
+    rangePosition: controlledRangePosition,
+    defaultRangePosition = "start",
+    onRangePositionChange,
     calendars = 2,
     minDate,
     maxDate,
@@ -37,11 +41,17 @@ export function DateRangeCalendar<TDate = any>(
     displayWeekNumber = false,
     readOnly = false,
     disabled = false,
+    adapter: _adapterProp,
+    dateAdapter: _dateAdapterProp,
+    locale: _localeProp,
+    timezone: _timezoneProp,
+    localeText: _localeTextProp,
     sx,
     className,
     classes,
     slots,
     slotProps,
+    ...htmlProps
   } = props;
 
   const [uncontrolledValue, setUncontrolledValue] =
@@ -49,11 +59,29 @@ export function DateRangeCalendar<TDate = any>(
   const value = controlledValue ?? uncontrolledValue;
   const [start, end] = value;
 
+  const [uncontrolledRangePosition, setUncontrolledRangePosition] =
+    useState<"start" | "end">(defaultRangePosition);
+  const activePosition =
+    controlledRangePosition ?? uncontrolledRangePosition;
+
+  const updateRangePosition = (nextPos: "start" | "end") => {
+    if (controlledRangePosition === undefined) {
+      setUncontrolledRangePosition(nextPos);
+    }
+    onRangePositionChange?.(nextPos);
+  };
+
   const [baseMonth, setBaseMonth] = useState<TDate>(() => {
     const anchor = start && adapter.isValid(start) ? start : adapter.date()!;
     return adapter.startOfMonth(anchor);
   });
   const [hoverDay, setHoverDay] = useState<TDate | null>(null);
+
+  const changeBaseMonth = (delta: number) => {
+    const next = adapter.startOfMonth(adapter.addMonths(baseMonth, delta));
+    setBaseMonth(next);
+    onMonthChange?.(next);
+  };
 
   const commit = (next: DateRange<TDate>) => {
     if (readOnly || disabled) return;
@@ -62,28 +90,75 @@ export function DateRangeCalendar<TDate = any>(
   };
 
   const handleDayClick = (day: TDate) => {
-    if (!start || (start && end)) {
-      commit([day, null]);
+    const dayStart = adapter.startOfDay(day);
+    if (activePosition === "start") {
+      if (
+        end &&
+        adapter.isValid(end) &&
+        !adapter.isAfter(dayStart, adapter.startOfDay(end))
+      ) {
+        commit([day, end]);
+      } else {
+        commit([day, null]);
+      }
+      updateRangePosition("end");
       return;
     }
-    if (adapter.isBefore(adapter.startOfDay(day), adapter.startOfDay(start))) {
-      commit([day, start]);
-    } else {
+
+    if (
+      start &&
+      adapter.isValid(start) &&
+      !adapter.isBefore(dayStart, adapter.startOfDay(start))
+    ) {
       commit([start, day]);
+      updateRangePosition("start");
+    } else {
+      commit([day, null]);
+      updateRangePosition("end");
     }
   };
 
-  const effectiveEnd =
-    end ??
-    (start &&
+  const previewStart =
+    activePosition === "start" &&
+    end &&
+    adapter.isValid(end) &&
+    hoverDay &&
+    !adapter.isAfter(adapter.startOfDay(hoverDay), adapter.startOfDay(end))
+      ? hoverDay
+      : start;
+  const previewEnd =
+    activePosition === "end" &&
+    start &&
+    adapter.isValid(start) &&
     hoverDay &&
     !adapter.isBefore(adapter.startOfDay(hoverDay), adapter.startOfDay(start))
       ? hoverDay
-      : null);
+      : end;
 
   const weekdays = adapter.getWeekdays("narrow");
+  const weekStart = adapter.getWeekStart?.() ?? 0;
   const today = adapter.date()!;
   const DaySlot = slots?.day ?? PickersDay;
+
+  const minBoundMonth = useMemo(() => {
+    const candidates: TDate[] = [];
+    if (minDate && adapter.isValid(minDate)) {
+      candidates.push(adapter.startOfMonth(minDate));
+    }
+    if (disablePast) candidates.push(adapter.startOfMonth(today));
+    if (candidates.length === 0) return null;
+    return candidates.reduce((a, b) => (adapter.isAfter(b, a) ? b : a));
+  }, [adapter, minDate, disablePast, today]);
+
+  const maxBoundMonth = useMemo(() => {
+    const candidates: TDate[] = [];
+    if (maxDate && adapter.isValid(maxDate)) {
+      candidates.push(adapter.startOfMonth(maxDate));
+    }
+    if (disableFuture) candidates.push(adapter.startOfMonth(today));
+    if (candidates.length === 0) return null;
+    return candidates.reduce((a, b) => (adapter.isBefore(b, a) ? b : a));
+  }, [adapter, maxDate, disableFuture, today]);
 
   const monthsToRender = useMemo(
     () =>
@@ -93,8 +168,24 @@ export function DateRangeCalendar<TDate = any>(
     [adapter, baseMonth, calendars]
   );
 
+  const firstMonth = monthsToRender[0] ?? baseMonth;
+  const lastMonth = monthsToRender[monthsToRender.length - 1] ?? baseMonth;
+  const isPrevDisabled =
+    disabled ||
+    Boolean(
+      minBoundMonth &&
+        !adapter.isAfter(adapter.startOfMonth(firstMonth), minBoundMonth)
+    );
+  const isNextDisabled =
+    disabled ||
+    Boolean(
+      maxBoundMonth &&
+        !adapter.isBefore(adapter.startOfMonth(lastMonth), maxBoundMonth)
+    );
+
   return (
     <Stack
+      {...htmlProps}
       direction={{ xs: "column", sm: "row" }}
       divider={<Divider orientation="vertical" flexItem />}
       className={joinPickerClasses(
@@ -102,13 +193,17 @@ export function DateRangeCalendar<TDate = any>(
         classes?.rangeCalendar,
         className
       )}
-      sx={{ userSelect: "none", maxWidth: "100%", ...sx }}
+      sx={[
+        { userSelect: "none", maxWidth: "100%" },
+        ...(Array.isArray(sx) ? sx : sx ? [sx] : []),
+      ]}
     >
       {monthsToRender.map((monthDate, mIdx) => {
         const monthStart = adapter.startOfMonth(monthDate);
         const gridStart = adapter.startOfWeek(monthStart);
         const daysInMonth = adapter.getDaysInMonth(monthStart);
-        const offset = adapter.getDayOfWeek(monthStart);
+        const offset =
+          (adapter.getDayOfWeek(monthStart) - weekStart + 7) % 7;
         const totalWeeks = Math.ceil((offset + daysInMonth) / 7);
 
         const weeks: TDate[][] = [];
@@ -133,6 +228,10 @@ export function DateRangeCalendar<TDate = any>(
           >
             <Stack
               direction="row"
+              className={joinPickerClasses(
+                pickersClasses.calendarHeader,
+                classes?.calendarHeader
+              )}
               sx={{
                 mb: 1,
                 px: 0.5,
@@ -144,7 +243,8 @@ export function DateRangeCalendar<TDate = any>(
                 <IconButton
                   size="small"
                   aria-label={localeText.previousMonth}
-                  onClick={() => setBaseMonth((m) => adapter.addMonths(m, -1))}
+                  disabled={isPrevDisabled}
+                  onClick={() => changeBaseMonth(-1)}
                 >
                   <ChevronLeftIcon fontSize="small" />
                 </IconButton>
@@ -160,7 +260,8 @@ export function DateRangeCalendar<TDate = any>(
                 <IconButton
                   size="small"
                   aria-label={localeText.nextMonth}
-                  onClick={() => setBaseMonth((m) => adapter.addMonths(m, 1))}
+                  disabled={isNextDisabled}
+                  onClick={() => changeBaseMonth(1)}
                 >
                   <ChevronRightIcon fontSize="small" />
                 </IconButton>
@@ -169,79 +270,94 @@ export function DateRangeCalendar<TDate = any>(
               )}
             </Stack>
 
-            <Stack
-              direction="row"
-              sx={{ mb: 0.5, justifyContent: "space-around" }}
+            <Box
+              className={joinPickerClasses(
+                pickersClasses.dayCalendar,
+                "MuiDayCalendar-root",
+                classes?.dayCalendar
+              )}
             >
-              {weekdays.map((wd, idx) => (
-                <Box key={idx} sx={{ width: 36, textAlign: "center" }}>
-                  <Typography variant="caption" color="text.secondary">
-                    {wd}
-                  </Typography>
-                </Box>
-              ))}
-            </Stack>
+              <Stack
+                direction="row"
+                sx={{ mb: 0.5, justifyContent: "space-around" }}
+              >
+                {weekdays.map((wd, idx) => (
+                  <Box key={idx} sx={{ width: 36, textAlign: "center" }}>
+                    <Typography variant="caption" color="text.secondary">
+                      {wd}
+                    </Typography>
+                  </Box>
+                ))}
+              </Stack>
 
-            <Stack spacing={0.25}>
-              {weeks.map((week, wIdx) => (
-                <Stack
-                  key={wIdx}
-                  direction="row"
-                  sx={{ justifyContent: "space-around" }}
-                >
-                  {week.map((day, dIdx) => {
-                    const outside = !adapter.isSameMonth(day, monthDate);
-                    if (outside && !showDaysOutsideCurrentMonth) {
-                      return <Box key={dIdx} sx={{ width: 36, height: 36 }} />;
-                    }
-                    const err = validateDate(adapter, day, {
-                      minDate,
-                      maxDate,
-                      disablePast,
-                      disableFuture,
-                      shouldDisableDate,
-                    });
-                    const isStart = Boolean(
-                      start && adapter.isSameDay(day, start)
-                    );
-                    const isEnd = Boolean(
-                      effectiveEnd && adapter.isSameDay(day, effectiveEnd)
-                    );
-                    const inRange = Boolean(
-                      start &&
-                        effectiveEnd &&
-                        !adapter.isBefore(
-                          adapter.startOfDay(day),
-                          adapter.startOfDay(start)
-                        ) &&
-                        !adapter.isAfter(
-                          adapter.startOfDay(day),
-                          adapter.startOfDay(effectiveEnd)
-                        )
-                    );
+              <Stack
+                spacing={0.25}
+                className={joinPickerClasses(
+                  pickersClasses.monthContainer,
+                  "MuiDayCalendar-monthContainer",
+                  classes?.monthContainer
+                )}
+              >
+                {weeks.map((week, wIdx) => (
+                  <Stack
+                    key={wIdx}
+                    direction="row"
+                    sx={{ justifyContent: "space-around" }}
+                  >
+                    {week.map((day, dIdx) => {
+                      const outside = !adapter.isSameMonth(day, monthDate);
+                      if (outside && !showDaysOutsideCurrentMonth) {
+                        return <Box key={dIdx} sx={{ width: 36, height: 36 }} />;
+                      }
+                      const err = validateDate(adapter, day, {
+                        minDate,
+                        maxDate,
+                        disablePast,
+                        disableFuture,
+                        shouldDisableDate: shouldDisableDate
+                          ? (d) => shouldDisableDate(d, activePosition)
+                          : undefined,
+                      });
+                      const isStart = Boolean(
+                        start && adapter.isSameDay(day, start)
+                      );
+                      const isEnd = Boolean(end && adapter.isSameDay(day, end));
+                      const inRange = Boolean(
+                        previewStart &&
+                          previewEnd &&
+                          !adapter.isBefore(
+                            adapter.startOfDay(day),
+                            adapter.startOfDay(previewStart)
+                          ) &&
+                          !adapter.isAfter(
+                            adapter.startOfDay(day),
+                            adapter.startOfDay(previewEnd)
+                          )
+                      );
 
-                    return (
-                      <DaySlot
-                        key={dIdx}
-                        day={day}
-                        label={String(adapter.getDate(day))}
-                        selected={isStart || Boolean(end && adapter.isSameDay(day, end))}
-                        isRangeStart={isStart}
-                        isRangeEnd={isEnd}
-                        inRange={inRange}
-                        today={adapter.isSameDay(day, today)}
-                        outsideCurrentMonth={outside}
-                        disabled={disabled || Boolean(err)}
-                        classes={classes}
-                        onClick={handleDayClick}
-                        onMouseEnter={(d: TDate) => setHoverDay(d)}
-                        {...slotProps?.day}
-                      />
-                    );
-                  })}
-                </Stack>
-              ))}
-            </Stack>
+                      return (
+                        <DaySlot
+                          key={dIdx}
+                          day={day}
+                          label={String(adapter.getDate(day))}
+                          selected={isStart || isEnd}
+                          isRangeStart={isStart}
+                          isRangeEnd={isEnd}
+                          inRange={inRange}
+                          today={adapter.isSameDay(day, today)}
+                          outsideCurrentMonth={outside}
+                          disabled={disabled || Boolean(err)}
+                          classes={classes}
+                          onClick={handleDayClick}
+                          onMouseEnter={(d: TDate) => setHoverDay(d)}
+                          {...slotProps?.day}
+                        />
+                      );
+                    })}
+                  </Stack>
+                ))}
+              </Stack>
+            </Box>
           </Box>
         );
       })}

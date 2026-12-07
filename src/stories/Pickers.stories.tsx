@@ -1,7 +1,10 @@
+import { useState } from "react";
 import dayjs from "dayjs";
+import "dayjs/locale/fr";
 import type { Meta, StoryObj } from "@storybook/react";
 import { createTheme, ThemeProvider } from "@mui/material/styles";
 import { Box, Stack, TextField, Typography } from "@mui/material";
+import { AdapterDayjs } from "../adapters/AdapterDayjs";
 import {
   DateCalendar,
   DateField,
@@ -11,19 +14,26 @@ import {
   DateTimeField,
   DateTimePicker,
   DesktopDatePicker,
+  DesktopDateTimePicker,
   DesktopTimePicker,
   DigitalClock,
   LocalizationProvider,
   MobileDatePicker,
+  MobileDateTimePicker,
+  MobileTimePicker,
   MultiInputDateRangeField,
   MultiSectionDigitalClock,
   SingleInputDateRangeField,
   StaticDatePicker,
+  StaticDateRangePicker,
   StaticTimePicker,
   TimeClock,
   TimeField,
   TimePicker,
+  extractValidationProps,
   pickersClasses,
+  usePickerContext,
+  type DateRange,
 } from "../index";
 
 const meta: Meta<typeof DatePicker> = {
@@ -303,4 +313,125 @@ export const ClassesCustomization: Story = {
       </Stack>
     </Box>
   ),
+};
+
+function StoryPickerTextField({ text, ...props }: any) {
+  const picker = usePickerContext();
+  const validationOnly = extractValidationProps(props);
+  const clean = Object.fromEntries(
+    Object.entries(props).filter(([k]) => !(k in validationOnly))
+  );
+  return (
+    <TextField
+      {...clean}
+      ref={picker.rootRef}
+      value={text}
+      disabled={picker.disabled}
+      onClick={() => !picker.disabled && !picker.readOnly && picker.setOpen(true)}
+      slotProps={{ input: { readOnly: true } }}
+    />
+  );
+}
+
+export const CustomFieldSlotAndMobilePickers: Story = {
+  render: () => {
+    const [val, setVal] = useState<dayjs.Dayjs | null>(dayjs("2026-06-15"));
+    return (
+      <Stack spacing={2.5} maxWidth={380}>
+        <MobileDatePicker
+          label="Custom slots.field + usePickerContext()"
+          value={val}
+          onChange={setVal}
+          minDate={dayjs("2026-06-01")}
+          slots={{ field: StoryPickerTextField }}
+          slotProps={{
+            field: { text: val ? val.format("DD MMM YYYY") : "Select date" },
+          }}
+        />
+        <MobileDatePicker label="Default Mobile DatePicker (Read-only)" defaultValue={dayjs("2026-06-15")} />
+        <MobileTimePicker label="Default Mobile TimePicker (Read-only)" defaultValue={dayjs("2026-06-15T10:30:00")} />
+        <MobileDateTimePicker
+          label="Mobile DateTime (minDateTime)"
+          defaultValue={dayjs("2026-06-15T14:30:00")}
+          minDateTime={dayjs("2026-06-15T12:00:00")}
+        />
+      </Stack>
+    );
+  },
+};
+
+export const DateTimeBoundsAndStaticWrappers: Story = {
+  render: () => {
+    const [range, setRange] = useState<DateRange<dayjs.Dayjs>>([
+      dayjs("2026-06-10"),
+      dayjs("2026-06-15"),
+    ]);
+    const [pos, setPos] = useState<"start" | "end">("start");
+    return (
+      <Stack spacing={3}>
+        <DesktopDateTimePicker
+          label="DateTime with minDateTime & maxDateTime"
+          defaultValue={dayjs("2026-06-15T15:00:00")}
+          minDateTime={dayjs("2026-06-15T14:30:00")}
+          maxDateTime={dayjs("2026-06-18T17:00:00")}
+        />
+        <Typography variant="body2" color="text.secondary">
+          StaticDateRangePicker (desktop wrapper, controlled rangePosition=&quot;{pos}&quot;, 30-day cap on end):
+        </Typography>
+        <Box sx={{ border: 1, borderColor: "divider", borderRadius: 2, display: "inline-block" }}>
+          <StaticDateRangePicker
+            displayStaticWrapperAs="desktop"
+            value={range}
+            onChange={setRange}
+            rangePosition={pos}
+            onRangePositionChange={setPos}
+            shouldDisableDate={(day, position) =>
+              position === "end" &&
+              Boolean(range[0]) &&
+              day.diff(range[0], "day") >= 30
+            }
+          />
+        </Box>
+        <Typography variant="body2" color="text.secondary">
+          StaticDateRangePicker (mobile wrapper — 1 calendar + toolbar + Cancel/OK):
+        </Typography>
+        <StaticDateRangePicker displayStaticWrapperAs="mobile" value={range} onChange={setRange} />
+      </Stack>
+    );
+  },
+};
+
+export const ViewsDefaultsAndLocalizedCalendar: Story = {
+  render: () => {
+    const [month, setMonth] = useState("2026-06");
+    return (
+      <Stack spacing={3}>
+        <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
+          <DatePicker
+            label="Month & Year (MMMM YYYY)"
+            views={["year", "month"]}
+            openTo="year"
+            defaultValue={dayjs("2026-06-01")}
+          />
+          <StaticDatePicker
+            views={["year", "month"]}
+            openTo="month"
+            defaultValue={dayjs("2026-06-01")}
+          />
+        </Stack>
+        <Typography variant="body2" color="text.secondary">
+          French locale calendar (Monday week start + onMonthChange active month: {month}):
+        </Typography>
+        <LocalizationProvider dateAdapter={AdapterDayjs} adapterLocale="fr">
+          <DateCalendar
+            aria-label="Calendrier de réservation"
+            referenceDate={dayjs("2026-06-15")}
+            minDate={dayjs("2026-06-01")}
+            maxDate={dayjs("2026-07-31")}
+            onMonthChange={(m) => setMonth(m.format("YYYY-MM"))}
+          />
+        </LocalizationProvider>
+      </Stack>
+    );
+  },
 };

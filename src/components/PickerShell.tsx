@@ -1,6 +1,7 @@
 import type React from "react";
 import { useRef, useState } from "react";
-import { Box, Dialog, Paper, Popover, useMediaQuery } from "@mui/material";
+import { Box, Dialog, Popover, useMediaQuery, type SxProps, type Theme } from "@mui/material";
+import { PickerContext } from "../context/PickerContext";
 import { joinPickerClasses, pickersClasses } from "../engine/classes";
 import type {
   PickersActionBarAction,
@@ -21,6 +22,7 @@ export type PickerDisplayMode = "responsive" | "desktop" | "mobile" | "static";
 export interface PickerShellProps<TValue = any> {
   mode: PickerDisplayMode;
   desktopModeMediaQuery?: string;
+  displayStaticWrapperAs?: "desktop" | "mobile";
   open?: boolean;
   defaultOpen?: boolean;
   onOpen?: () => void;
@@ -34,6 +36,13 @@ export interface PickerShellProps<TValue = any> {
   showToolbar?: boolean;
   defaultActions?: PickersActionBarAction[];
   orientation?: "portrait" | "landscape";
+  disabled?: boolean;
+  readOnly?: boolean;
+  fieldValue?: TValue;
+  fieldFormat?: string;
+  fieldLabel?: React.ReactNode;
+  fieldName?: string;
+  sx?: SxProps<Theme>;
   className?: string;
   classes?: Partial<PickersClasses>;
   slots?: PickerSlots;
@@ -41,15 +50,17 @@ export interface PickerShellProps<TValue = any> {
   localeText: PickersLocaleText;
   onShortcutSelect?: (value: TValue) => void;
   renderField: (params: {
-    anchorRef: React.Ref<HTMLDivElement>;
+    anchorRef: React.RefObject<HTMLDivElement | null>;
     openPicker: () => void;
+    isMobile: boolean;
   }) => React.ReactNode;
-  children: React.ReactNode;
+  children: React.ReactNode | ((params: { isMobile: boolean; effectiveMode: "desktop" | "mobile" | "static" }) => React.ReactNode);
 }
 
 export function PickerShell<TValue = any>({
   mode,
   desktopModeMediaQuery = "(pointer: fine)",
+  displayStaticWrapperAs = "mobile",
   open: controlledOpen,
   defaultOpen = false,
   onOpen,
@@ -63,6 +74,13 @@ export function PickerShell<TValue = any>({
   showToolbar,
   defaultActions,
   orientation = "portrait",
+  disabled = false,
+  readOnly = false,
+  fieldValue,
+  fieldFormat,
+  fieldLabel,
+  fieldName,
+  sx,
   className,
   classes,
   slots,
@@ -72,9 +90,15 @@ export function PickerShell<TValue = any>({
   renderField,
   children,
 }: PickerShellProps<TValue>) {
-  const isDesktop = useMediaQuery(desktopModeMediaQuery, { noSsr: true });
-  const effectiveMode =
-    mode === "responsive" ? (isDesktop ? "desktop" : "mobile") : mode;
+  const hasMatchMedia =
+    typeof window !== "undefined" && typeof window.matchMedia === "function";
+  const isDesktopMedia = useMediaQuery(desktopModeMediaQuery, {
+    noSsr: true,
+    defaultMatches: !hasMatchMedia,
+  });
+  const effectiveMode: "desktop" | "mobile" | "static" =
+    mode === "responsive" ? (isDesktopMedia ? "desktop" : "mobile") : mode;
+  const isMobile = effectiveMode === "mobile";
 
   const anchorRef = useRef<HTMLDivElement | null>(null);
   const [uncontrolledOpen, setUncontrolledOpen] = useState(defaultOpen);
@@ -88,6 +112,13 @@ export function PickerShell<TValue = any>({
   const closePicker = () => {
     if (controlledOpen === undefined) setUncontrolledOpen(false);
     onClose?.();
+  };
+
+  const setOpen = (nextOpen: boolean | ((prev: boolean) => boolean)) => {
+    const resolved =
+      typeof nextOpen === "function" ? nextOpen(isOpen) : nextOpen;
+    if (resolved) openPicker();
+    else closePicker();
   };
 
   const LayoutSlot = (slots?.layout ?? PickersLayout) as React.ElementType;
@@ -106,16 +137,23 @@ export function PickerShell<TValue = any>({
   const shortcutsPosition = slotProps?.shortcuts?.position ?? "left";
   const actions =
     slotProps?.actionBar?.actions ??
-    defaultActions ??
-    (effectiveMode === "mobile"
-      ? ["cancel", "accept"]
-      : effectiveMode === "static"
-        ? ["clear", "today", "accept"]
-        : []);
+    (effectiveMode === "static"
+      ? displayStaticWrapperAs === "desktop"
+        ? []
+        : ["cancel", "accept"]
+      : defaultActions ??
+        (effectiveMode === "mobile" ? ["cancel", "accept"] : []));
 
   const shouldShowToolbar =
-    (showToolbar ?? (effectiveMode === "mobile" || effectiveMode === "static")) &&
+    (showToolbar ??
+      (effectiveMode === "mobile" ||
+        (effectiveMode === "static" && displayStaticWrapperAs === "mobile"))) &&
     !slotProps?.toolbar?.hidden;
+
+  const renderedChildren =
+    typeof children === "function"
+      ? children({ isMobile, effectiveMode })
+      : children;
 
   const content = (
     <LayoutSlot
@@ -170,55 +208,72 @@ export function PickerShell<TValue = any>({
       }
       {...slotProps?.layout}
     >
-      {children}
+      {renderedChildren}
     </LayoutSlot>
   );
 
+  const pickerContextValue = {
+    open: isOpen,
+    setOpen,
+    disabled: Boolean(disabled),
+    readOnly: Boolean(readOnly),
+    rootRef: anchorRef,
+    value: fieldValue,
+    fieldFormat,
+    variant: isMobile ? ("mobile" as const) : ("desktop" as const),
+    label: fieldLabel,
+    name: fieldName,
+  };
+
   if (effectiveMode === "static") {
     return (
-      <Paper
-        elevation={2}
-        className={joinPickerClasses(pickersClasses.root, classes?.root, className)}
-        sx={{
-          display: "inline-block",
-          maxWidth: "100%",
-          borderRadius: 2,
-          overflow: "hidden",
-        }}
-      >
-        {content}
-      </Paper>
+      <PickerContext.Provider value={pickerContextValue}>
+        <Box
+          className={joinPickerClasses(pickersClasses.root, classes?.root, className)}
+          sx={[
+            {
+              display: "inline-block",
+              maxWidth: "100%",
+            },
+            ...(Array.isArray(sx) ? sx : sx ? [sx] : []),
+          ]}
+        >
+          {content}
+        </Box>
+      </PickerContext.Provider>
     );
   }
 
   return (
-    <Box
-      component="span"
-      className={joinPickerClasses(pickersClasses.root, classes?.root, className)}
-      sx={{ display: "inline-flex", maxWidth: "100%" }}
-    >
-      {renderField({ anchorRef, openPicker })}
+    <PickerContext.Provider value={pickerContextValue}>
+      <Box
+        component="span"
+        className={joinPickerClasses(pickersClasses.root, classes?.root, className)}
+        sx={{ display: "inline-flex", maxWidth: "100%" }}
+      >
+        {renderField({ anchorRef, openPicker, isMobile })}
 
-      {effectiveMode === "desktop" ? (
-        <Popover
-          open={isOpen}
-          anchorEl={anchorRef.current}
-          onClose={closePicker}
-          anchorOrigin={{ vertical: "bottom", horizontal: "left" }}
-          transformOrigin={{ vertical: "top", horizontal: "left" }}
-          {...slotProps?.popper}
-        >
-          {content}
-        </Popover>
-      ) : (
-        <Dialog
-          open={isOpen}
-          onClose={closePicker}
-          {...slotProps?.dialog}
-        >
-          {content}
-        </Dialog>
-      )}
-    </Box>
+        {effectiveMode === "desktop" ? (
+          <Popover
+            open={isOpen}
+            anchorEl={anchorRef.current}
+            onClose={closePicker}
+            anchorOrigin={{ vertical: "bottom", horizontal: "left" }}
+            transformOrigin={{ vertical: "top", horizontal: "left" }}
+            {...slotProps?.popper}
+          >
+            {content}
+          </Popover>
+        ) : (
+          <Dialog
+            open={isOpen}
+            onClose={closePicker}
+            {...slotProps?.dialog}
+          >
+            {content}
+          </Dialog>
+        )}
+      </Box>
+    </PickerContext.Provider>
   );
 }

@@ -41,6 +41,8 @@ export interface SegmentedFieldInternalProps<TDate = any, TError = any>
   onChange: (next: TDate | null) => void;
   effectiveFormat: string;
   validationError: TError;
+  mobileReadOnly?: boolean;
+  onOpenPicker?: () => void;
   endAdornment?: React.ReactNode;
   inputRef?: React.Ref<HTMLInputElement>;
 }
@@ -72,6 +74,8 @@ export function SegmentedField<TDate = any, TError = any>({
   classes,
   slots,
   slotProps,
+  mobileReadOnly = false,
+  onOpenPicker,
   endAdornment,
   inputRef: externalInputRef,
 }: SegmentedFieldInternalProps<TDate, TError>) {
@@ -92,15 +96,22 @@ export function SegmentedField<TDate = any, TError = any>({
     if (value && adapter.isValid(value)) {
       return adapter.format(value, effectiveFormat);
     }
-    if (focused) {
+    if (focused && !mobileReadOnly) {
       return renderSectionsText(sections);
     }
     return "";
-  }, [freeText, value, adapter, effectiveFormat, focused, sections]);
+  }, [freeText, value, adapter, effectiveFormat, focused, mobileReadOnly, sections]);
 
   // Keep DOM selection synced to activeSectionIdx while focused
   useEffect(() => {
-    if (!focused || activeSectionIdx === null || !innerInputRef.current) return;
+    if (
+      mobileReadOnly ||
+      !focused ||
+      activeSectionIdx === null ||
+      !innerInputRef.current
+    ) {
+      return;
+    }
     const range = ranges[activeSectionIdx];
     if (!range) return;
     try {
@@ -108,7 +119,7 @@ export function SegmentedField<TDate = any, TError = any>({
     } catch {
       // Ignore selection error on detached/non-selectable inputs
     }
-  }, [focused, activeSectionIdx, ranges, displayText]);
+  }, [mobileReadOnly, focused, activeSectionIdx, ranges, displayText]);
 
   const selectSection = (idx: number) => {
     const clamped = Math.max(0, Math.min(sections.length - 1, idx));
@@ -116,7 +127,8 @@ export function SegmentedField<TDate = any, TError = any>({
     setDigitBuffer("");
   };
 
-  const handleClickOrFocus = () => {
+  const handleFocus = () => {
+    if (mobileReadOnly) return;
     setFocused(true);
     const el = innerInputRef.current;
     if (!el || sections.length === 0) return;
@@ -125,7 +137,22 @@ export function SegmentedField<TDate = any, TError = any>({
     selectSection(found >= 0 ? found : 0);
   };
 
+  const handleClick = () => {
+    if (mobileReadOnly) {
+      if (!disabled && !readOnly) onOpenPicker?.();
+      return;
+    }
+    handleFocus();
+  };
+
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (mobileReadOnly) {
+      if (e.key === "Enter" || e.key === " " || e.code === "Space") {
+        e.preventDefault();
+        if (!disabled && !readOnly) onOpenPicker?.();
+      }
+      return;
+    }
     if (readOnly || disabled || sections.length === 0) return;
 
     const idx = activeSectionIdx ?? 0;
@@ -262,8 +289,8 @@ export function SegmentedField<TDate = any, TError = any>({
       sx={sx}
       value={displayText}
       onChange={handleChange}
-      onFocus={handleClickOrFocus}
-      onClick={handleClickOrFocus}
+      onFocus={handleFocus}
+      onClick={handleClick}
       onBlur={() => {
         setFocused(false);
         setActiveSectionIdx(null);
@@ -283,7 +310,7 @@ export function SegmentedField<TDate = any, TError = any>({
       slotProps={{
         ...(textFieldSlotProps.slotProps ?? {}),
         input: {
-          readOnly,
+          readOnly: readOnly || mobileReadOnly,
           ...(textFieldSlotProps.slotProps?.input ?? {}),
           endAdornment:
             combinedEndAdornment ??

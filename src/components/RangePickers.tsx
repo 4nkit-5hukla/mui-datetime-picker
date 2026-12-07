@@ -11,7 +11,11 @@ import type {
   DateTimeRangePickerProps,
   TimeRangePickerProps,
 } from "../engine/types";
-import { validateDateRange } from "../engine/validation";
+import {
+  getEffectiveMaxDate,
+  getEffectiveMinDate,
+  validateDateRange,
+} from "../engine/validation";
 import { DateRangeCalendar } from "./DateRangeCalendar";
 import { MultiSectionDigitalClock } from "./DigitalClock";
 import {
@@ -23,6 +27,7 @@ import {
   SingleInputTimeRangeField,
 } from "./Fields";
 import { PickerShell, type PickerDisplayMode } from "./PickerShell";
+import { renderCustomFieldSlot } from "./renderFieldSlot";
 
 function createDateRangePicker(
   themeName: string,
@@ -45,9 +50,14 @@ function createDateRangePicker(
       defaultValue = [null, null],
       onChange,
       onAccept,
-      calendars = displayMode === "mobile" ? 1 : 2,
+      calendars: propCalendars,
       fieldType = "multi-input",
       closeOnSelect = displayMode === "desktop",
+      displayStaticWrapperAs = "mobile",
+      rangePosition,
+      defaultRangePosition,
+      onRangePositionChange,
+      onMonthChange,
       open: controlledOpen,
       defaultOpen,
       onOpen,
@@ -99,6 +109,8 @@ function createDateRangePicker(
     return (
       <PickerShell<DateRange<TDate>>
         mode={displayMode}
+        desktopModeMediaQuery={props.desktopModeMediaQuery}
+        displayStaticWrapperAs={displayStaticWrapperAs}
         open={isOpen}
         onOpen={() => {
           setDraftValue(value);
@@ -117,11 +129,17 @@ function createDateRangePicker(
           commit(empty);
         }}
         defaultActions={
-          displayMode === "desktop" ? [] : ["clear", "cancel", "accept"]
+          displayMode === "desktop" ? [] : ["cancel", "accept"]
         }
         toolbarTitle={localeText.dateRangePickerToolbarTitle}
         toolbarValue={toolbarVal}
         orientation={orientation}
+        disabled={disabled}
+        readOnly={readOnly}
+        fieldValue={value}
+        fieldLabel={props.label}
+        fieldName={props.name}
+        sx={props.sx}
         className={props.className}
         classes={props.classes}
         slots={slots}
@@ -135,66 +153,93 @@ function createDateRangePicker(
             onClose?.();
           }
         }}
-        renderField={({ anchorRef, openPicker }) => (
-          <Box ref={anchorRef} sx={{ display: "inline-flex", maxWidth: "100%" }}>
-            <FieldComp
-              {...(props as any)}
-              className={undefined}
-              value={value}
-              onChange={(next: DateRange<TDate>) => commit(next)}
-              endAdornment={
-                !props.disableOpenPicker ? (
-                  <IconButton
-                    size="small"
-                    aria-label={localeText.openDatePickerDialogue}
-                    className={joinPickerClasses(
-                      pickersClasses.openPickerButton,
-                      props.classes?.openPickerButton
-                    )}
-                    disabled={disabled || readOnly}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      openPicker();
-                    }}
-                  >
-                    <OpenIcon fontSize="small" />
-                  </IconButton>
-                ) : undefined
-              }
-            />
-          </Box>
-        )}
+        renderField={({ anchorRef, openPicker, isMobile }) =>
+          slots?.field ? (
+            renderCustomFieldSlot(
+              slots.field,
+              anchorRef,
+              props,
+              slotProps?.field
+            )
+          ) : (
+            <Box ref={anchorRef} sx={{ display: "inline-flex", maxWidth: "100%" }}>
+              <FieldComp
+                {...(props as any)}
+                className={undefined}
+                readOnly={readOnly || isMobile}
+                value={value}
+                onChange={(next: DateRange<TDate>) => commit(next)}
+                endAdornment={
+                  !props.disableOpenPicker && !isMobile ? (
+                    <IconButton
+                      size="small"
+                      aria-label={localeText.openDatePickerDialogue}
+                      className={joinPickerClasses(
+                        pickersClasses.openPickerButton,
+                        props.classes?.openPickerButton
+                      )}
+                      disabled={disabled || readOnly}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        openPicker();
+                      }}
+                    >
+                      <OpenIcon fontSize="small" />
+                    </IconButton>
+                  ) : undefined
+                }
+              />
+            </Box>
+          )
+        }
       >
-        <DateRangeCalendar
-          value={displayMode === "mobile" ? draftValue : value}
-          onChange={(next) => {
-            setDraftValue(next);
-            if (displayMode !== "mobile") {
-              commit(next, Boolean(next[0] && next[1]));
-              if (closeOnSelect && next[0] && next[1]) {
-                if (controlledOpen === undefined) setOpenState(false);
-                onClose?.();
-              }
-            }
-          }}
-          calendars={calendars}
-          minDate={minDate}
-          maxDate={maxDate}
-          disablePast={disablePast}
-          disableFuture={disableFuture}
-          shouldDisableDate={shouldDisableDate}
-          showDaysOutsideCurrentMonth={showDaysOutsideCurrentMonth}
-          displayWeekNumber={displayWeekNumber}
-          disabled={disabled}
-          readOnly={readOnly}
-          classes={props.classes}
-          adapter={props.adapter}
-          dateAdapter={props.dateAdapter}
-          locale={props.locale}
-          timezone={props.timezone}
-          slots={slots}
-          slotProps={slotProps}
-        />
+        {({ isMobile }) => {
+          const resolvedCalendars =
+            propCalendars ??
+            (displayMode === "static"
+              ? displayStaticWrapperAs === "desktop"
+                ? 2
+                : 1
+              : isMobile
+                ? 1
+                : 2);
+          return (
+            <DateRangeCalendar
+              value={isMobile ? draftValue : value}
+              onChange={(next) => {
+                setDraftValue(next);
+                if (!isMobile) {
+                  commit(next, Boolean(next[0] && next[1]));
+                  if (closeOnSelect && next[0] && next[1]) {
+                    if (controlledOpen === undefined) setOpenState(false);
+                    onClose?.();
+                  }
+                }
+              }}
+              calendars={resolvedCalendars}
+              rangePosition={rangePosition}
+              defaultRangePosition={defaultRangePosition}
+              onRangePositionChange={onRangePositionChange}
+              onMonthChange={onMonthChange}
+              minDate={minDate}
+              maxDate={maxDate}
+              disablePast={disablePast}
+              disableFuture={disableFuture}
+              shouldDisableDate={shouldDisableDate}
+              showDaysOutsideCurrentMonth={showDaysOutsideCurrentMonth}
+              displayWeekNumber={displayWeekNumber}
+              disabled={disabled}
+              readOnly={readOnly}
+              classes={props.classes}
+              adapter={props.adapter}
+              dateAdapter={props.dateAdapter}
+              locale={props.locale}
+              timezone={props.timezone}
+              slots={slots}
+              slotProps={slotProps}
+            />
+          );
+        }}
       </PickerShell>
     );
   };
@@ -223,6 +268,7 @@ function createTimeRangePicker(
       onChange,
       onAccept,
       fieldType = "multi-input",
+      displayStaticWrapperAs = "mobile",
       open: controlledOpen,
       defaultOpen,
       onOpen,
@@ -256,6 +302,7 @@ function createTimeRangePicker(
     return (
       <PickerShell<DateRange<TDate>>
         mode={displayMode}
+        displayStaticWrapperAs={displayStaticWrapperAs}
         open={isOpen}
         onOpen={() => {
           setDraftValue(value);
@@ -276,40 +323,51 @@ function createTimeRangePicker(
         defaultActions={["clear", "accept"]}
         toolbarTitle="Select time range"
         toolbarValue=""
+        sx={props.sx}
         className={props.className}
         classes={props.classes}
         slots={slots}
         slotProps={slotProps}
         localeText={localeText}
-        renderField={({ anchorRef, openPicker }) => (
-          <Box ref={anchorRef} sx={{ display: "inline-flex", maxWidth: "100%" }}>
-            <FieldComp
-              {...(props as any)}
-              className={undefined}
-              value={value}
-              onChange={(next: DateRange<TDate>) => commit(next)}
-              endAdornment={
-                !props.disableOpenPicker ? (
-                  <IconButton
-                    size="small"
-                    aria-label={localeText.openTimePickerDialogue}
-                    className={joinPickerClasses(
-                      pickersClasses.openPickerButton,
-                      props.classes?.openPickerButton
-                    )}
-                    disabled={disabled || readOnly}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      openPicker();
-                    }}
-                  >
-                    <OpenIcon fontSize="small" />
-                  </IconButton>
-                ) : undefined
-              }
-            />
-          </Box>
-        )}
+        renderField={({ anchorRef, openPicker, isMobile }) =>
+          slots?.field ? (
+            renderCustomFieldSlot(
+              slots.field,
+              anchorRef,
+              props,
+              slotProps?.field
+            )
+          ) : (
+            <Box ref={anchorRef} sx={{ display: "inline-flex", maxWidth: "100%" }}>
+              <FieldComp
+                {...(props as any)}
+                className={undefined}
+                readOnly={readOnly || isMobile}
+                value={value}
+                onChange={(next: DateRange<TDate>) => commit(next)}
+                endAdornment={
+                  !props.disableOpenPicker && !isMobile ? (
+                    <IconButton
+                      size="small"
+                      aria-label={localeText.openTimePickerDialogue}
+                      className={joinPickerClasses(
+                        pickersClasses.openPickerButton,
+                        props.classes?.openPickerButton
+                      )}
+                      disabled={disabled || readOnly}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        openPicker();
+                      }}
+                    >
+                      <OpenIcon fontSize="small" />
+                    </IconButton>
+                  ) : undefined
+                }
+              />
+            </Box>
+          )
+        }
       >
         <Stack direction={{ xs: "column", sm: "row" }} spacing={2} sx={{ p: 1.5 }}>
           <Box>
@@ -380,8 +438,13 @@ function createDateTimeRangePicker(
       defaultValue = [null, null],
       onChange,
       onAccept,
-      calendars = displayMode === "mobile" ? 1 : 2,
+      calendars: propCalendars,
       fieldType = "multi-input",
+      displayStaticWrapperAs = "mobile",
+      rangePosition,
+      defaultRangePosition,
+      onRangePositionChange,
+      onMonthChange,
       open: controlledOpen,
       defaultOpen,
       onOpen,
@@ -391,6 +454,16 @@ function createDateTimeRangePicker(
       disabled = false,
       readOnly = false,
     } = props;
+    const effectiveMinDate = getEffectiveMinDate(
+      adapter,
+      props.minDate,
+      props.minDateTime
+    );
+    const effectiveMaxDate = getEffectiveMaxDate(
+      adapter,
+      props.maxDate,
+      props.maxDateTime
+    );
 
     const [uncontrolledValue, setUncontrolledValue] =
       useState<DateRange<TDate>>(defaultValue);
@@ -416,6 +489,7 @@ function createDateTimeRangePicker(
     return (
       <PickerShell<DateRange<TDate>>
         mode={displayMode}
+        displayStaticWrapperAs={displayStaticWrapperAs}
         open={isOpen}
         onOpen={() => {
           setDraftValue(value);
@@ -433,114 +507,150 @@ function createDateTimeRangePicker(
           setDraftValue(empty);
           commit(empty);
         }}
-        defaultActions={["clear", "cancel", "accept"]}
+        defaultActions={["cancel", "accept"]}
         toolbarTitle="Select date & time range"
         toolbarValue=""
+        sx={props.sx}
         className={props.className}
         classes={props.classes}
         slots={slots}
         slotProps={slotProps}
         localeText={localeText}
-        renderField={({ anchorRef, openPicker }) => (
-          <Box ref={anchorRef} sx={{ display: "inline-flex", maxWidth: "100%" }}>
-            <FieldComp
-              {...(props as any)}
-              className={undefined}
-              value={value}
-              onChange={(next: DateRange<TDate>) => commit(next)}
-              endAdornment={
-                !props.disableOpenPicker ? (
-                  <IconButton
-                    size="small"
-                    aria-label={localeText.openDatePickerDialogue}
-                    className={joinPickerClasses(
-                      pickersClasses.openPickerButton,
-                      props.classes?.openPickerButton
-                    )}
-                    disabled={disabled || readOnly}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      openPicker();
-                    }}
-                  >
-                    <OpenIcon fontSize="small" />
-                  </IconButton>
-                ) : undefined
-              }
-            />
-          </Box>
-        )}
+        renderField={({ anchorRef, openPicker, isMobile }) =>
+          slots?.field ? (
+            renderCustomFieldSlot(
+              slots.field,
+              anchorRef,
+              props,
+              slotProps?.field
+            )
+          ) : (
+            <Box ref={anchorRef} sx={{ display: "inline-flex", maxWidth: "100%" }}>
+              <FieldComp
+                {...(props as any)}
+                className={undefined}
+                readOnly={readOnly || isMobile}
+                value={value}
+                onChange={(next: DateRange<TDate>) => commit(next)}
+                endAdornment={
+                  !props.disableOpenPicker && !isMobile ? (
+                    <IconButton
+                      size="small"
+                      aria-label={localeText.openDatePickerDialogue}
+                      className={joinPickerClasses(
+                        pickersClasses.openPickerButton,
+                        props.classes?.openPickerButton
+                      )}
+                      disabled={disabled || readOnly}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        openPicker();
+                      }}
+                    >
+                      <OpenIcon fontSize="small" />
+                    </IconButton>
+                  ) : undefined
+                }
+              />
+            </Box>
+          )
+        }
       >
-        <Stack spacing={1}>
-          <DateRangeCalendar
-            value={draftValue}
-            onChange={(next) => {
-              setDraftValue(next);
-              if (displayMode !== "mobile") commit(next);
-            }}
-            calendars={calendars}
-            minDate={props.minDate}
-            maxDate={props.maxDate}
-            disablePast={props.disablePast}
-            disableFuture={props.disableFuture}
-            shouldDisableDate={props.shouldDisableDate}
-            classes={props.classes}
-            adapter={props.adapter}
-            dateAdapter={props.dateAdapter}
-            locale={props.locale}
-            timezone={props.timezone}
-          />
-          <Stack
-            direction={{ xs: "column", sm: "row" }}
-            spacing={{ xs: 1.5, sm: 0 }}
-            sx={{
-              pb: 1,
-              borderTop: 1,
-              borderColor: "divider",
-              pt: 1,
-              justifyContent: "space-around",
-            }}
-          >
-            <Box>
-              <Typography variant="caption" color="text.secondary">
-                {localeText.start}
-              </Typography>
-              <MultiSectionDigitalClock
-                value={draftValue[0]}
-                onChange={(t) => {
-                  const next: DateRange<TDate> = [t, draftValue[1]];
+        {({ isMobile }) => {
+          const resolvedCalendars =
+            propCalendars ??
+            (displayMode === "static"
+              ? displayStaticWrapperAs === "desktop"
+                ? 2
+                : 1
+              : isMobile
+                ? 1
+                : 2);
+          return (
+            <Stack spacing={1}>
+              <DateRangeCalendar
+                value={draftValue}
+                onChange={(next) => {
                   setDraftValue(next);
-                  if (displayMode !== "mobile") commit(next);
+                  if (!isMobile) commit(next);
                 }}
-                ampm={is12h}
+                calendars={resolvedCalendars}
+                rangePosition={rangePosition}
+                defaultRangePosition={defaultRangePosition}
+                onRangePositionChange={onRangePositionChange}
+                onMonthChange={onMonthChange}
+                minDate={effectiveMinDate}
+                maxDate={effectiveMaxDate}
+                disablePast={props.disablePast}
+                disableFuture={props.disableFuture}
+                shouldDisableDate={props.shouldDisableDate}
                 classes={props.classes}
                 adapter={props.adapter}
                 dateAdapter={props.dateAdapter}
                 locale={props.locale}
                 timezone={props.timezone}
               />
-            </Box>
-            <Box>
-              <Typography variant="caption" color="text.secondary">
-                {localeText.end}
-              </Typography>
-              <MultiSectionDigitalClock
-                value={draftValue[1]}
-                onChange={(t) => {
-                  const next: DateRange<TDate> = [draftValue[0], t];
-                  setDraftValue(next);
-                  if (displayMode !== "mobile") commit(next);
+              <Stack
+                direction={{ xs: "column", sm: "row" }}
+                spacing={{ xs: 1.5, sm: 0 }}
+                sx={{
+                  pb: 1,
+                  borderTop: 1,
+                  borderColor: "divider",
+                  pt: 1,
+                  justifyContent: "space-around",
                 }}
-                ampm={is12h}
-                classes={props.classes}
-                adapter={props.adapter}
-                dateAdapter={props.dateAdapter}
-                locale={props.locale}
-                timezone={props.timezone}
-              />
-            </Box>
-          </Stack>
-        </Stack>
+              >
+                <Box>
+                  <Typography variant="caption" color="text.secondary">
+                    {localeText.start}
+                  </Typography>
+                  <MultiSectionDigitalClock
+                    value={draftValue[0]}
+                    onChange={(t) => {
+                      const next: DateRange<TDate> = [t, draftValue[1]];
+                      setDraftValue(next);
+                      if (!isMobile) commit(next);
+                    }}
+                    ampm={is12h}
+                    minTime={props.minTime}
+                    maxTime={props.maxTime}
+                    minDateTime={props.minDateTime}
+                    maxDateTime={props.maxDateTime}
+                    classes={props.classes}
+                    adapter={props.adapter}
+                    dateAdapter={props.dateAdapter}
+                    locale={props.locale}
+                    timezone={props.timezone}
+                  />
+                </Box>
+                <Box>
+                  <Typography variant="caption" color="text.secondary">
+                    {localeText.end}
+                  </Typography>
+                  <MultiSectionDigitalClock
+                    value={draftValue[1]}
+                    onChange={(t) => {
+                      const next: DateRange<TDate> = [draftValue[0], t];
+                      setDraftValue(next);
+                      if (!isMobile) commit(next);
+                    }}
+                    ampm={is12h}
+                    minTime={props.minTime}
+                    maxTime={props.maxTime}
+                    minDateTime={props.minDateTime}
+                    maxDateTime={props.maxDateTime}
+                    classes={props.classes}
+                    adapter={props.adapter}
+                    dateAdapter={props.dateAdapter}
+                    locale={props.locale}
+                    timezone={props.timezone}
+                  />
+                </Box>
+              </Stack>
+            </Stack>
+          );
+        }}
       </PickerShell>
     );
   };

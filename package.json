@@ -1,6 +1,6 @@
 {
   "name": "mui-datetime-picker",
-  "version": "1.2.4",
+  "version": "1.2.5",
   "description": "A free, open-source, zero-dependency React & MUI Date and Time Pickers library with native Intl engine and built-in Dayjs, Luxon, date-fns, and Moment adapter support.",
   "type": "module",
   "main": "./dist/mui-datetime-picker.es.js",
@@ -15,6 +15,18 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/mui-datetime-picker.es.js",
       "default": "./dist/mui-datetime-picker.es.js"
+    },
+    "./hooks": {
+      "types": "./dist/hooks.d.ts",
+      "import": "./dist/hooks.es.js"
+    },
+    "./validation": {
+      "types": "./dist/validation.d.ts",
+      "import": "./dist/validation.es.js"
+    },
+    "./themeAugmentation": {
+      "types": "./dist/themeAugmentation.d.ts",
+      "import": "./dist/themeAugmentation.es.js"
     },
     "./AdapterDayjs": {
       "types": "./dist/adapters/AdapterDayjs.d.ts",

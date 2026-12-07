@@ -11,10 +11,16 @@ import type {
   DateTimePickerProps,
   DateTimeValidationError,
 } from "../engine/types";
-import { validateDateTime } from "../engine/validation";
+import {
+  getEffectiveMaxDate,
+  getEffectiveMinDate,
+  validateDateTime,
+} from "../engine/validation";
+import { resolveDefaultPickerFormat } from "../engine/viewsFormat";
 import { DateCalendar } from "./DateCalendar";
 import { MultiSectionDigitalClock } from "./DigitalClock";
 import { PickerShell, type PickerDisplayMode } from "./PickerShell";
+import { renderCustomFieldSlot } from "./renderFieldSlot";
 import { SegmentedField } from "./SegmentedField";
 import { TimeClock } from "./TimeClock";
 
@@ -41,29 +47,46 @@ function createDateTimePicker(
       onChange,
       onAccept,
       onError,
-      format = is12h ? "MM/DD/YYYY hh:mm A" : "MM/DD/YYYY HH:mm",
+      format: propFormat,
       disableOpenPicker = false,
       desktopModeMediaQuery,
+      displayStaticWrapperAs = "mobile",
       open: controlledOpen,
       defaultOpen,
       onOpen,
       onClose,
+      views = ["year", "day", "hours", "minutes"],
       minDate,
       maxDate,
+      minDateTime,
+      maxDateTime,
       disablePast,
       disableFuture,
       shouldDisableDate,
+      shouldDisableMonth,
+      shouldDisableYear,
       minTime,
       maxTime,
       shouldDisableTime,
       minutesStep,
       timeSteps,
+      onMonthChange,
+      onYearChange,
       orientation,
       slots,
       slotProps,
       disabled = false,
       readOnly = false,
     } = props;
+
+    const format = resolveDefaultPickerFormat(
+      "dateTime",
+      views,
+      is12h,
+      propFormat
+    );
+    const effectiveMinDate = getEffectiveMinDate(adapter, minDate, minDateTime);
+    const effectiveMaxDate = getEffectiveMaxDate(adapter, maxDate, maxDateTime);
 
     const [uncontrolledValue, setUncontrolledValue] = useState<TDate | null>(
       defaultValue
@@ -125,12 +148,11 @@ function createDateTimePicker(
       );
     };
 
-    const isMobileLike = displayMode === "mobile";
-
     return (
       <PickerShell<TDate | null>
         mode={displayMode}
         desktopModeMediaQuery={desktopModeMediaQuery}
+        displayStaticWrapperAs={displayStaticWrapperAs}
         open={isOpen}
         onOpen={() => {
           setDraftValue(value);
@@ -159,6 +181,13 @@ function createDateTimePicker(
         toolbarTitle={localeText.dateTimePickerToolbarTitle}
         toolbarValue={toolbarVal}
         orientation={orientation}
+        disabled={disabled}
+        readOnly={readOnly}
+        fieldValue={value}
+        fieldFormat={format}
+        fieldLabel={props.label}
+        fieldName={props.name}
+        sx={props.sx}
         className={props.className}
         classes={props.classes}
         slots={slots}
@@ -168,82 +197,155 @@ function createDateTimePicker(
           setDraftValue(shortcutVal);
           commit(shortcutVal, true);
         }}
-        renderField={({ anchorRef, openPicker }) => (
-          <Box
-            ref={anchorRef}
-            sx={{
-              display: "inline-flex",
-              width: props.fullWidth ? "100%" : undefined,
-            }}
-          >
-            <SegmentedField
-              {...props}
-              className={undefined}
-              adapter={adapter}
-              value={value}
-              effectiveFormat={format}
-              validationError={err}
-              onChange={(next) => commit(next)}
-              endAdornment={
-                !disableOpenPicker ? (
-                  <IconButton
-                    size="small"
-                    aria-label={localeText.openDatePickerDialogue}
-                    className={joinPickerClasses(
-                      pickersClasses.openPickerButton,
-                      props.classes?.openPickerButton
-                    )}
-                    disabled={disabled || readOnly}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      openPicker();
-                    }}
-                  >
-                    <OpenIcon fontSize="small" />
-                  </IconButton>
-                ) : undefined
-              }
-            />
-          </Box>
-        )}
+        renderField={({ anchorRef, openPicker, isMobile }) =>
+          slots?.field ? (
+            renderCustomFieldSlot(
+              slots.field,
+              anchorRef,
+              props,
+              slotProps?.field
+            )
+          ) : (
+            <Box
+              ref={anchorRef}
+              sx={{
+                display: "inline-flex",
+                width: props.fullWidth ? "100%" : undefined,
+              }}
+            >
+              <SegmentedField
+                {...props}
+                className={undefined}
+                adapter={adapter}
+                value={value}
+                effectiveFormat={format}
+                validationError={err}
+                mobileReadOnly={isMobile}
+                onOpenPicker={openPicker}
+                onChange={(next) => commit(next)}
+                endAdornment={
+                  !disableOpenPicker && !isMobile ? (
+                    <IconButton
+                      size="small"
+                      aria-label={localeText.openDatePickerDialogue}
+                      className={joinPickerClasses(
+                        pickersClasses.openPickerButton,
+                        props.classes?.openPickerButton
+                      )}
+                      disabled={disabled || readOnly}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        openPicker();
+                      }}
+                    >
+                      <OpenIcon fontSize="small" />
+                    </IconButton>
+                  ) : undefined
+                }
+              />
+            </Box>
+          )
+        }
       >
-        {isMobileLike ? (
-          <Box>
-            {!slotProps?.tabs?.hidden && (
-              <Tabs
-                value={activeTab}
-                onChange={(_, v) => setActiveTab(v)}
-                variant="fullWidth"
-                className={joinPickerClasses(
-                  pickersClasses.tabs,
-                  props.classes?.tabs
-                )}
-              >
-                <Tab
-                  value="date"
-                  icon={<CalendarTodayIcon fontSize="small" />}
-                  aria-label="Date view"
+        {({ isMobile }) =>
+          isMobile ? (
+            <Box>
+              {!slotProps?.tabs?.hidden && (
+                <Tabs
+                  value={activeTab}
+                  onChange={(_, v) => setActiveTab(v)}
+                  variant="fullWidth"
+                  className={joinPickerClasses(
+                    pickersClasses.tabs,
+                    props.classes?.tabs
+                  )}
+                >
+                  <Tab
+                    value="date"
+                    icon={<CalendarTodayIcon fontSize="small" />}
+                    aria-label="Date view"
+                  />
+                  <Tab
+                    value="time"
+                    icon={<AccessTimeIcon fontSize="small" />}
+                    aria-label="Time view"
+                  />
+                </Tabs>
+              )}
+              {activeTab === "date" ? (
+                <DateCalendar
+                  value={draftValue}
+                  onChange={(d) => {
+                    const next = mergeDatePart(draftValue, d);
+                    setDraftValue(next);
+                    setActiveTab("time");
+                  }}
+                  onMonthChange={onMonthChange}
+                  onYearChange={onYearChange}
+                  minDate={effectiveMinDate}
+                  maxDate={effectiveMaxDate}
+                  disablePast={disablePast}
+                  disableFuture={disableFuture}
+                  shouldDisableDate={shouldDisableDate}
+                  shouldDisableMonth={shouldDisableMonth}
+                  shouldDisableYear={shouldDisableYear}
+                  disabled={disabled}
+                  readOnly={readOnly}
+                  classes={props.classes}
+                  adapter={props.adapter}
+                  dateAdapter={props.dateAdapter}
+                  locale={props.locale}
+                  timezone={props.timezone}
+                  slots={slots}
+                  slotProps={slotProps}
                 />
-                <Tab
-                  value="time"
-                  icon={<AccessTimeIcon fontSize="small" />}
-                  aria-label="Time view"
+              ) : (
+                <TimeClock
+                  value={draftValue}
+                  onChange={(t) => setDraftValue(mergeTimePart(draftValue, t))}
+                  ampm={is12h}
+                  minutesStep={minutesStep}
+                  minTime={minTime}
+                  maxTime={maxTime}
+                  minDateTime={minDateTime}
+                  maxDateTime={maxDateTime}
+                  disablePast={disablePast}
+                  disableFuture={disableFuture}
+                  shouldDisableTime={shouldDisableTime}
+                  disabled={disabled}
+                  readOnly={readOnly}
+                  classes={props.classes}
+                  adapter={props.adapter}
+                  dateAdapter={props.dateAdapter}
+                  locale={props.locale}
+                  timezone={props.timezone}
                 />
-              </Tabs>
-            )}
-            {activeTab === "date" ? (
+              )}
+            </Box>
+          ) : (
+            <Stack
+              direction={{ xs: "column", sm: "row" }}
+              sx={{ alignItems: "flex-start" }}
+            >
               <DateCalendar
-                value={draftValue}
+                value={displayMode === "static" ? draftValue : value}
                 onChange={(d) => {
-                  const next = mergeDatePart(draftValue, d);
+                  const base = displayMode === "static" ? draftValue : value;
+                  const next = mergeDatePart(base, d);
                   setDraftValue(next);
-                  setActiveTab("time");
+                  if (displayMode !== "static") commit(next);
                 }}
-                minDate={minDate}
-                maxDate={maxDate}
+                onMonthChange={onMonthChange}
+                onYearChange={onYearChange}
+                minDate={effectiveMinDate}
+                maxDate={effectiveMaxDate}
                 disablePast={disablePast}
                 disableFuture={disableFuture}
                 shouldDisableDate={shouldDisableDate}
+                shouldDisableMonth={shouldDisableMonth}
+                shouldDisableYear={shouldDisableYear}
+                disabled={disabled}
+                readOnly={readOnly}
                 classes={props.classes}
                 adapter={props.adapter}
                 dateAdapter={props.dateAdapter}
@@ -252,79 +354,35 @@ function createDateTimePicker(
                 slots={slots}
                 slotProps={slotProps}
               />
-            ) : (
-              <TimeClock
-                value={draftValue}
-                onChange={(t) => setDraftValue(mergeTimePart(draftValue, t))}
+              <MultiSectionDigitalClock
+                value={displayMode === "static" ? draftValue : value}
+                onChange={(t) => {
+                  const base = displayMode === "static" ? draftValue : value;
+                  const next = mergeTimePart(base, t);
+                  setDraftValue(next);
+                  if (displayMode !== "static") commit(next);
+                }}
                 ampm={is12h}
-                minutesStep={minutesStep}
+                timeSteps={timeSteps}
                 minTime={minTime}
                 maxTime={maxTime}
+                minDateTime={minDateTime}
+                maxDateTime={maxDateTime}
                 disablePast={disablePast}
                 disableFuture={disableFuture}
                 shouldDisableTime={shouldDisableTime}
+                disabled={disabled}
+                readOnly={readOnly}
                 classes={props.classes}
                 adapter={props.adapter}
                 dateAdapter={props.dateAdapter}
                 locale={props.locale}
                 timezone={props.timezone}
+                sx={{ pt: 1.5 }}
               />
-            )}
-          </Box>
-        ) : (
-          <Stack
-            direction={{ xs: "column", sm: "row" }}
-            sx={{ alignItems: "flex-start" }}
-          >
-            <DateCalendar
-              value={displayMode === "static" ? draftValue : value}
-              onChange={(d) => {
-                const base = displayMode === "static" ? draftValue : value;
-                const next = mergeDatePart(base, d);
-                setDraftValue(next);
-                if (displayMode !== "static") commit(next);
-              }}
-              minDate={minDate}
-              maxDate={maxDate}
-              disablePast={disablePast}
-              disableFuture={disableFuture}
-              shouldDisableDate={shouldDisableDate}
-              disabled={disabled}
-              readOnly={readOnly}
-              classes={props.classes}
-              adapter={props.adapter}
-              dateAdapter={props.dateAdapter}
-              locale={props.locale}
-              timezone={props.timezone}
-              slots={slots}
-              slotProps={slotProps}
-            />
-            <MultiSectionDigitalClock
-              value={displayMode === "static" ? draftValue : value}
-              onChange={(t) => {
-                const base = displayMode === "static" ? draftValue : value;
-                const next = mergeTimePart(base, t);
-                setDraftValue(next);
-                if (displayMode !== "static") commit(next);
-              }}
-              ampm={is12h}
-              timeSteps={timeSteps}
-              minTime={minTime}
-              maxTime={maxTime}
-              disablePast={disablePast}
-              disableFuture={disableFuture}
-              shouldDisableTime={shouldDisableTime}
-              disabled={disabled}
-              readOnly={readOnly}
-              classes={props.classes}
-              adapter={props.adapter}
-              dateAdapter={props.dateAdapter}
-              locale={props.locale}
-              timezone={props.timezone}
-              sx={{ pt: 1.5 }}
-            />
-          </Stack>
-        )}
+            </Stack>
+          )
+        }
       </PickerShell>
     );
   };

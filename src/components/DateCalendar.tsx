@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Box,
   Button,
@@ -19,6 +19,7 @@ import {
 } from "../engine/classes";
 import type { DateCalendarProps, DateView } from "../engine/types";
 import { validateDate } from "../engine/validation";
+import { resolveDefaultOpenTo } from "../engine/viewsFormat";
 import { PickersDay } from "./PickersDay";
 
 export interface YearCalendarProps<TDate = any> {
@@ -222,9 +223,11 @@ export function DateCalendar<TDate = any>(inProps: DateCalendarProps<TDate>) {
     value: controlledValue,
     defaultValue = null,
     onChange,
+    onMonthChange,
+    onYearChange,
     referenceDate,
     views = ["year", "day"],
-    openTo = "day",
+    openTo: propOpenTo,
     view: controlledView,
     onViewChange,
     minDate,
@@ -243,13 +246,21 @@ export function DateCalendar<TDate = any>(inProps: DateCalendarProps<TDate>) {
     readOnly = false,
     disabled = false,
     loading = false,
+    reduceAnimations: _reduceAnimations,
+    adapter: _adapterProp,
+    dateAdapter: _dateAdapterProp,
+    locale: _localeProp,
+    timezone: _timezoneProp,
+    localeText: _localeTextProp,
     sx,
     className,
     classes,
     slots,
     slotProps,
+    ...htmlProps
   } = props;
 
+  const openTo = resolveDefaultOpenTo(views, propOpenTo);
   const [uncontrolledValue, setUncontrolledValue] = useState<TDate | null>(
     defaultValue
   );
@@ -265,6 +276,24 @@ export function DateCalendar<TDate = any>(inProps: DateCalendarProps<TDate>) {
   const [visibleMonth, setVisibleMonth] = useState<TDate>(() =>
     adapter.startOfMonth(initialAnchor)
   );
+  const lastExternalMonthKeyRef = useRef<string>(
+    adapter.format(initialAnchor, "YYYY-MM")
+  );
+  useEffect(() => {
+    const ext =
+      value && adapter.isValid(value)
+        ? value
+        : referenceDate && adapter.isValid(referenceDate)
+          ? referenceDate
+          : null;
+    if (!ext) return;
+    const key = adapter.format(ext, "YYYY-MM");
+    if (key !== lastExternalMonthKeyRef.current) {
+      lastExternalMonthKeyRef.current = key;
+      setVisibleMonth(adapter.startOfMonth(ext));
+    }
+  }, [adapter, value, referenceDate]);
+
   const [uncontrolledView, setUncontrolledView] = useState<DateView>(openTo);
   const activeView = controlledView ?? uncontrolledView;
 
@@ -273,23 +302,74 @@ export function DateCalendar<TDate = any>(inProps: DateCalendarProps<TDate>) {
     onViewChange?.(next);
   };
 
-  const commitValue = (next: TDate) => {
+  const changeVisibleMonth = (next: TDate, notifyYear = false) => {
+    const normalized = adapter.startOfMonth(next);
+    setVisibleMonth(normalized);
+    onMonthChange?.(normalized);
+    if (notifyYear || !adapter.isSameYear(normalized, visibleMonth)) {
+      onYearChange?.(normalized);
+    }
+  };
+
+  const commitValue = (
+    next: TDate,
+    selectionState: "partial" | "shallow" | "finish" = "finish"
+  ) => {
     if (readOnly || disabled) return;
     if (controlledValue === undefined) setUncontrolledValue(next);
-    onChange?.(next);
+    onChange?.(next, selectionState);
   };
 
   const weekdays = adapter.getWeekdays("narrow");
+  const weekStart = adapter.getWeekStart?.() ?? 0;
   const today = adapter.date()!;
   const DaySlot = slots?.day ?? PickersDay;
   const LeftArrow = slots?.leftArrowIcon ?? ChevronLeftIcon;
   const RightArrow = slots?.rightArrowIcon ?? ChevronRightIcon;
 
+  const minBoundMonth = useMemo(() => {
+    const candidates: TDate[] = [];
+    if (minDate && adapter.isValid(minDate)) {
+      candidates.push(adapter.startOfMonth(minDate));
+    }
+    if (disablePast) {
+      candidates.push(adapter.startOfMonth(today));
+    }
+    if (candidates.length === 0) return null;
+    return candidates.reduce((a, b) => (adapter.isAfter(b, a) ? b : a));
+  }, [adapter, minDate, disablePast, today]);
+
+  const maxBoundMonth = useMemo(() => {
+    const candidates: TDate[] = [];
+    if (maxDate && adapter.isValid(maxDate)) {
+      candidates.push(adapter.startOfMonth(maxDate));
+    }
+    if (disableFuture) {
+      candidates.push(adapter.startOfMonth(today));
+    }
+    if (candidates.length === 0) return null;
+    return candidates.reduce((a, b) => (adapter.isBefore(b, a) ? b : a));
+  }, [adapter, maxDate, disableFuture, today]);
+
+  const isPrevMonthDisabled =
+    disabled ||
+    Boolean(
+      minBoundMonth &&
+        !adapter.isAfter(adapter.startOfMonth(visibleMonth), minBoundMonth)
+    );
+  const isNextMonthDisabled =
+    disabled ||
+    Boolean(
+      maxBoundMonth &&
+        !adapter.isBefore(adapter.startOfMonth(visibleMonth), maxBoundMonth)
+    );
+
   const calendarWeeks = useMemo(() => {
     const monthStart = adapter.startOfMonth(visibleMonth);
     const gridStart = adapter.startOfWeek(monthStart);
     const daysInMonth = adapter.getDaysInMonth(monthStart);
-    const startOffset = adapter.getDayOfWeek(monthStart);
+    const startOffset =
+      (adapter.getDayOfWeek(monthStart) - weekStart + 7) % 7;
     const totalWeeks =
       fixedWeekNumber ?? Math.ceil((startOffset + daysInMonth) / 7);
 
@@ -304,23 +384,26 @@ export function DateCalendar<TDate = any>(inProps: DateCalendarProps<TDate>) {
       weeks.push(row);
     }
     return weeks;
-  }, [adapter, visibleMonth, fixedWeekNumber]);
+  }, [adapter, visibleMonth, fixedWeekNumber, weekStart]);
 
   const monthLabel = adapter.format(visibleMonth, "MMMM YYYY");
 
   return (
     <Box
+      {...htmlProps}
       className={joinPickerClasses(
         pickersClasses.calendar,
         classes?.calendar,
         className
       )}
-      sx={{
-        width: "100%",
-        maxWidth: displayWeekNumber ? 336 : 310,
-        userSelect: "none",
-        ...sx,
-      }}
+      sx={[
+        {
+          width: "100%",
+          maxWidth: displayWeekNumber ? 336 : 310,
+          userSelect: "none",
+        },
+        ...(Array.isArray(sx) ? sx : sx ? [sx] : []),
+      ]}
     >
       {/* Header */}
       <Stack
@@ -361,9 +444,9 @@ export function DateCalendar<TDate = any>(inProps: DateCalendarProps<TDate>) {
             <IconButton
               size="small"
               aria-label={localeText.previousMonth}
-              disabled={disabled}
+              disabled={isPrevMonthDisabled}
               onClick={() =>
-                setVisibleMonth((m) => adapter.addMonths(m, -1))
+                changeVisibleMonth(adapter.addMonths(visibleMonth, -1))
               }
             >
               <LeftArrow fontSize="small" />
@@ -371,9 +454,9 @@ export function DateCalendar<TDate = any>(inProps: DateCalendarProps<TDate>) {
             <IconButton
               size="small"
               aria-label={localeText.nextMonth}
-              disabled={disabled}
+              disabled={isNextMonthDisabled}
               onClick={() =>
-                setVisibleMonth((m) => adapter.addMonths(m, 1))
+                changeVisibleMonth(adapter.addMonths(visibleMonth, 1))
               }
             >
               <RightArrow fontSize="small" />
@@ -400,13 +483,16 @@ export function DateCalendar<TDate = any>(inProps: DateCalendarProps<TDate>) {
           dateAdapter={props.dateAdapter}
           locale={props.locale}
           onChange={(nextYear) => {
-            setVisibleMonth(adapter.startOfMonth(nextYear));
+            changeVisibleMonth(nextYear, true);
             if (views.includes("month")) {
+              if (!views.includes("day")) {
+                commitValue(nextYear, "partial");
+              }
               setView("month");
             } else if (views.includes("day")) {
               setView("day");
             } else {
-              commitValue(nextYear);
+              commitValue(nextYear, "finish");
             }
           }}
         />
@@ -423,16 +509,23 @@ export function DateCalendar<TDate = any>(inProps: DateCalendarProps<TDate>) {
           dateAdapter={props.dateAdapter}
           locale={props.locale}
           onChange={(nextMonth) => {
-            setVisibleMonth(adapter.startOfMonth(nextMonth));
+            changeVisibleMonth(nextMonth);
             if (views.includes("day")) {
               setView("day");
             } else {
-              commitValue(nextMonth);
+              commitValue(nextMonth, "finish");
             }
           }}
         />
       ) : (
-        <Box sx={{ px: 1.5, pb: 1.5 }}>
+        <Box
+          className={joinPickerClasses(
+            pickersClasses.dayCalendar,
+            "MuiDayCalendar-root",
+            classes?.dayCalendar
+          )}
+          sx={{ px: 1.5, pb: 1.5 }}
+        >
           {/* Weekday labels */}
           <Stack
             direction="row"
@@ -463,7 +556,14 @@ export function DateCalendar<TDate = any>(inProps: DateCalendarProps<TDate>) {
           </Stack>
 
           {/* Weeks */}
-          <Stack spacing={0.25}>
+          <Stack
+            spacing={0.25}
+            className={joinPickerClasses(
+              pickersClasses.monthContainer,
+              "MuiDayCalendar-monthContainer",
+              classes?.monthContainer
+            )}
+          >
             {calendarWeeks.map((week, wIdx) => (
               <Stack
                 key={wIdx}

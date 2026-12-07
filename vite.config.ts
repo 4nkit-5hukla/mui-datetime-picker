@@ -43,6 +43,9 @@ export default defineConfig({
         lib: {
           entry: {
             "mui-datetime-picker": resolve(__dirname, "src/index.ts"),
+            hooks: resolve(__dirname, "src/hooks.ts"),
+            validation: resolve(__dirname, "src/validation.ts"),
+            themeAugmentation: resolve(__dirname, "src/themeAugmentation.ts"),
             AdapterDayjs: resolve(__dirname, "src/adapters/AdapterDayjs.ts"),
             AdapterLuxon: resolve(__dirname, "src/adapters/AdapterLuxon.ts"),
             AdapterDateFns: resolve(__dirname, "src/adapters/AdapterDateFns.ts"),

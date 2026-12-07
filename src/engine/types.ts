@@ -48,6 +48,7 @@ export interface PickerAdapter<TDate = any> {
   isAfter: (a: TDate, b: TDate) => boolean;
   getDaysInMonth: (value: TDate) => number;
   getWeekNumber: (value: TDate) => number;
+  getWeekStart?: () => number;
   getWeekdays: (style?: "narrow" | "short" | "long") => string[];
   getMonthNames: (style?: "short" | "long") => string[];
 }
@@ -230,6 +231,8 @@ export interface BaseFieldProps<TDate = any, TValue = TDate | null, TError = any
   shouldDisableYear?: (year: TDate) => boolean;
   minTime?: TDate;
   maxTime?: TDate;
+  minDateTime?: TDate;
+  maxDateTime?: TDate;
   shouldDisableTime?: (value: TDate, view: TimeView) => boolean;
   minutesStep?: number;
   disableIgnoringDatePartForTime?: boolean;
@@ -246,6 +249,7 @@ export interface BasePickerProps<TDate = any, TValue = TDate | null, TError = an
   closeOnSelect?: boolean;
   disableOpenPicker?: boolean;
   desktopModeMediaQuery?: string;
+  displayStaticWrapperAs?: "desktop" | "mobile";
   referenceDate?: TDate;
   reduceAnimations?: boolean;
   showDaysOutsideCurrentMonth?: boolean;
@@ -255,6 +259,8 @@ export interface BasePickerProps<TDate = any, TValue = TDate | null, TError = an
   monthsPerRow?: 3 | 4;
   yearsPerRow?: 3 | 4;
   orientation?: "portrait" | "landscape";
+  onMonthChange?: (month: TDate) => void;
+  onYearChange?: (year: TDate) => void;
 }
 
 export interface DatePickerProps<TDate = any>
@@ -287,14 +293,21 @@ export interface DateTimePickerProps<TDate = any>
 }
 
 export interface DateRangePickerProps<TDate = any>
-  extends BasePickerProps<
-    TDate,
-    DateRange<TDate>,
-    RangeValidationError<DateValidationError>
+  extends Omit<
+    BasePickerProps<
+      TDate,
+      DateRange<TDate>,
+      RangeValidationError<DateValidationError>
+    >,
+    "shouldDisableDate"
   > {
   calendars?: 1 | 2;
   localeText?: Partial<PickersLocaleText>;
   fieldType?: "single-input" | "multi-input";
+  rangePosition?: "start" | "end";
+  defaultRangePosition?: "start" | "end";
+  onRangePositionChange?: (position: "start" | "end") => void;
+  shouldDisableDate?: (day: TDate, position: "start" | "end") => boolean;
 }
 
 export interface TimeRangePickerProps<TDate = any>
@@ -309,21 +322,37 @@ export interface TimeRangePickerProps<TDate = any>
 }
 
 export interface DateTimeRangePickerProps<TDate = any>
-  extends BasePickerProps<
-    TDate,
-    DateRange<TDate>,
-    RangeValidationError<DateTimeValidationError>
+  extends Omit<
+    BasePickerProps<
+      TDate,
+      DateRange<TDate>,
+      RangeValidationError<DateTimeValidationError>
+    >,
+    "shouldDisableDate"
   > {
   calendars?: 1 | 2;
   localeText?: Partial<PickersLocaleText>;
   fieldType?: "single-input" | "multi-input";
+  rangePosition?: "start" | "end";
+  defaultRangePosition?: "start" | "end";
+  onRangePositionChange?: (position: "start" | "end") => void;
+  shouldDisableDate?: (day: TDate, position: "start" | "end") => boolean;
 }
 
 export interface DateCalendarProps<TDate = any>
-  extends BaseAdapterProps<TDate> {
+  extends BaseAdapterProps<TDate>,
+    Omit<
+      React.HTMLAttributes<HTMLDivElement>,
+      "defaultValue" | "onChange"
+    > {
   value?: TDate | null;
   defaultValue?: TDate | null;
-  onChange?: (value: TDate | null) => void;
+  onChange?: (
+    value: TDate | null,
+    selectionState?: "partial" | "shallow" | "finish"
+  ) => void;
+  onMonthChange?: (month: TDate) => void;
+  onYearChange?: (year: TDate) => void;
   referenceDate?: TDate;
   views?: readonly DateView[];
   openTo?: DateView;
@@ -354,16 +383,24 @@ export interface DateCalendarProps<TDate = any>
 }
 
 export interface DateRangeCalendarProps<TDate = any>
-  extends BaseAdapterProps<TDate> {
+  extends BaseAdapterProps<TDate>,
+    Omit<
+      React.HTMLAttributes<HTMLDivElement>,
+      "defaultValue" | "onChange"
+    > {
   value?: DateRange<TDate>;
   defaultValue?: DateRange<TDate>;
   onChange?: (value: DateRange<TDate>) => void;
+  onMonthChange?: (month: TDate) => void;
+  rangePosition?: "start" | "end";
+  defaultRangePosition?: "start" | "end";
+  onRangePositionChange?: (position: "start" | "end") => void;
   calendars?: 1 | 2;
   minDate?: TDate;
   maxDate?: TDate;
   disablePast?: boolean;
   disableFuture?: boolean;
-  shouldDisableDate?: (day: TDate) => boolean;
+  shouldDisableDate?: (day: TDate, position: "start" | "end") => boolean;
   showDaysOutsideCurrentMonth?: boolean;
   displayWeekNumber?: boolean;
   readOnly?: boolean;
@@ -388,6 +425,8 @@ export interface TimeClockProps<TDate = any> extends BaseAdapterProps<TDate> {
   minutesStep?: number;
   minTime?: TDate;
   maxTime?: TDate;
+  minDateTime?: TDate;
+  maxDateTime?: TDate;
   disablePast?: boolean;
   disableFuture?: boolean;
   shouldDisableTime?: (value: TDate, view: TimeView) => boolean;
@@ -408,6 +447,8 @@ export interface DigitalClockProps<TDate = any>
   timeStep?: number;
   minTime?: TDate;
   maxTime?: TDate;
+  minDateTime?: TDate;
+  maxDateTime?: TDate;
   disablePast?: boolean;
   disableFuture?: boolean;
   shouldDisableTime?: (value: TDate, view: TimeView) => boolean;
@@ -429,6 +470,8 @@ export interface MultiSectionDigitalClockProps<TDate = any>
   timeSteps?: { hours?: number; minutes?: number; seconds?: number };
   minTime?: TDate;
   maxTime?: TDate;
+  minDateTime?: TDate;
+  maxDateTime?: TDate;
   disablePast?: boolean;
   disableFuture?: boolean;
   shouldDisableTime?: (value: TDate, view: TimeView) => boolean;
