@@ -1,9 +1,10 @@
-import { useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Box, Divider, IconButton, Stack, Typography } from "@mui/material";
 import { useThemeProps } from "@mui/material/styles";
 import ChevronLeftIcon from "@mui/icons-material/ChevronLeft";
 import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import { usePickerAdapter } from "../context/LocalizationProvider";
+import { resolveDayGridKeyAction } from "../engine/calendarKeyboard";
 import { joinPickerClasses, pickersClasses } from "../engine/classes";
 import type { DateRange, DateRangeCalendarProps } from "../engine/types";
 import { validateDate } from "../engine/validation";
@@ -135,10 +136,30 @@ export function DateRangeCalendar<TDate = any>(
       ? hoverDay
       : end;
 
+  const headerIdPrefix = useId();
+  const rootRangeRef = useRef<HTMLDivElement | null>(null);
+  const [focusedDay, setFocusedDay] = useState<TDate | null>(null);
+  const pendingFocusDateRef = useRef<string | null>(null);
+
   const weekdays = adapter.getWeekdays("narrow");
+  const longWeekdays = adapter.getWeekdays("long");
   const weekStart = adapter.getWeekStart?.() ?? 0;
   const today = adapter.date()!;
   const DaySlot = slots?.day ?? PickersDay;
+
+  const isDayDisabled = (day: TDate): boolean =>
+    disabled ||
+    Boolean(
+      validateDate(adapter, day, {
+        minDate,
+        maxDate,
+        disablePast,
+        disableFuture,
+        shouldDisableDate: shouldDisableDate
+          ? (d) => shouldDisableDate(d, activePosition)
+          : undefined,
+      })
+    );
 
   const minBoundMonth = useMemo(() => {
     const candidates: TDate[] = [];
@@ -183,8 +204,47 @@ export function DateRangeCalendar<TDate = any>(
         !adapter.isBefore(adapter.startOfMonth(lastMonth), maxBoundMonth)
     );
 
+  useEffect(() => {
+    const pendingKey = pendingFocusDateRef.current;
+    if (!pendingKey || !rootRangeRef.current) return;
+    const btn = rootRangeRef.current.querySelector<HTMLElement>(
+      `[data-date="${pendingKey}"]`
+    );
+    if (btn) {
+      pendingFocusDateRef.current = null;
+      btn.focus();
+    }
+  }, [baseMonth, focusedDay]);
+
+  const tabbableDayKey = (() => {
+    const inRenderedMonths = (d: TDate) =>
+      monthsToRender.some((m) => adapter.isSameMonth(d, m));
+
+    if (focusedDay && inRenderedMonths(focusedDay) && !isDayDisabled(focusedDay)) {
+      return adapter.format(focusedDay, "YYYY-MM-DD");
+    }
+    if (start && adapter.isValid(start) && inRenderedMonths(start) && !isDayDisabled(start)) {
+      return adapter.format(start, "YYYY-MM-DD");
+    }
+    if (inRenderedMonths(today) && !isDayDisabled(today)) {
+      return adapter.format(today, "YYYY-MM-DD");
+    }
+    for (const mDate of monthsToRender) {
+      const days = adapter.getDaysInMonth(mDate);
+      const startM = adapter.startOfMonth(mDate);
+      for (let i = 0; i < days; i++) {
+        const candidate = adapter.addDays(startM, i);
+        if (!isDayDisabled(candidate)) {
+          return adapter.format(candidate, "YYYY-MM-DD");
+        }
+      }
+    }
+    return null;
+  })();
+
   return (
     <Stack
+      ref={rootRangeRef}
       {...htmlProps}
       direction={{ xs: "column", sm: "row" }}
       divider={<Divider orientation="vertical" flexItem />}
@@ -252,7 +312,11 @@ export function DateRangeCalendar<TDate = any>(
                 <Box sx={{ width: 28 }} />
               )}
 
-              <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>
+              <Typography
+                id={`${headerIdPrefix}-month-${mIdx}`}
+                variant="subtitle2"
+                sx={{ fontWeight: 600 }}
+              >
                 {adapter.format(monthDate, "MMMM YYYY")}
               </Typography>
 
@@ -271,6 +335,8 @@ export function DateRangeCalendar<TDate = any>(
             </Stack>
 
             <Box
+              role="grid"
+              aria-labelledby={`${headerIdPrefix}-month-${mIdx}`}
               className={joinPickerClasses(
                 pickersClasses.dayCalendar,
                 "MuiDayCalendar-root",
@@ -278,11 +344,21 @@ export function DateRangeCalendar<TDate = any>(
               )}
             >
               <Stack
+                role="row"
                 direction="row"
                 sx={{ mb: 0.5, justifyContent: "space-around" }}
               >
                 {weekdays.map((wd, idx) => (
-                  <Box key={idx} sx={{ width: 36, textAlign: "center" }}>
+                  <Box
+                    key={idx}
+                    role="columnheader"
+                    aria-label={longWeekdays[idx] ?? wd}
+                    className={joinPickerClasses(
+                      pickersClasses.weekDayLabel,
+                      classes?.weekDayLabel
+                    )}
+                    sx={{ width: 36, textAlign: "center" }}
+                  >
                     <Typography variant="caption" color="text.secondary">
                       {wd}
                     </Typography>
@@ -291,6 +367,7 @@ export function DateRangeCalendar<TDate = any>(
               </Stack>
 
               <Stack
+                role="rowgroup"
                 spacing={0.25}
                 className={joinPickerClasses(
                   pickersClasses.monthContainer,
@@ -301,23 +378,22 @@ export function DateRangeCalendar<TDate = any>(
                 {weeks.map((week, wIdx) => (
                   <Stack
                     key={wIdx}
+                    role="row"
                     direction="row"
                     sx={{ justifyContent: "space-around" }}
                   >
                     {week.map((day, dIdx) => {
                       const outside = !adapter.isSameMonth(day, monthDate);
                       if (outside && !showDaysOutsideCurrentMonth) {
-                        return <Box key={dIdx} sx={{ width: 36, height: 36 }} />;
+                        return (
+                          <Box
+                            key={dIdx}
+                            aria-hidden="true"
+                            sx={{ width: 36, height: 36 }}
+                          />
+                        );
                       }
-                      const err = validateDate(adapter, day, {
-                        minDate,
-                        maxDate,
-                        disablePast,
-                        disableFuture,
-                        shouldDisableDate: shouldDisableDate
-                          ? (d) => shouldDisableDate(d, activePosition)
-                          : undefined,
-                      });
+                      const dayDisabled = isDayDisabled(day);
                       const isStart = Boolean(
                         start && adapter.isSameDay(day, start)
                       );
@@ -334,6 +410,9 @@ export function DateRangeCalendar<TDate = any>(
                             adapter.startOfDay(previewEnd)
                           )
                       );
+                      const dateKey = adapter.format(day, "YYYY-MM-DD");
+                      const isTabTarget =
+                        !outside && !dayDisabled && dateKey === tabbableDayKey;
 
                       return (
                         <DaySlot
@@ -346,10 +425,65 @@ export function DateRangeCalendar<TDate = any>(
                           inRange={inRange}
                           today={adapter.isSameDay(day, today)}
                           outsideCurrentMonth={outside}
-                          disabled={disabled || Boolean(err)}
+                          disabled={dayDisabled}
+                          tabIndex={isTabTarget ? 0 : -1}
+                          dataDate={outside ? undefined : dateKey}
                           classes={classes}
-                          onClick={handleDayClick}
+                          onFocus={() => setFocusedDay(day)}
+                          onClick={(d: TDate) => {
+                            setFocusedDay(d);
+                            handleDayClick(d);
+                          }}
                           onMouseEnter={(d: TDate) => setHoverDay(d)}
+                          onKeyDown={(
+                            e: React.KeyboardEvent<HTMLButtonElement>
+                          ) => {
+                            if (e.key === "Enter" || e.key === " ") {
+                              e.preventDefault();
+                              if (!dayDisabled) {
+                                setFocusedDay(day);
+                                handleDayClick(day);
+                              }
+                              return;
+                            }
+                            const res = resolveDayGridKeyAction(
+                              e.key,
+                              day,
+                              adapter,
+                              isDayDisabled
+                            );
+                            if (!res.handled) return;
+                            e.preventDefault();
+                            if (res.monthDelta === -1 && isPrevDisabled) return;
+                            if (res.monthDelta === 1 && isNextDisabled) return;
+
+                            if (res.nextDay) {
+                              const nextKey = adapter.format(
+                                res.nextDay,
+                                "YYYY-MM-DD"
+                              );
+                              setFocusedDay(res.nextDay);
+                              pendingFocusDateRef.current = nextKey;
+                              const visible = monthsToRender.some((m) =>
+                                adapter.isSameMonth(res.nextDay!, m)
+                              );
+                              if (!visible) {
+                                const targetBase = adapter.startOfMonth(
+                                  res.nextDay
+                                );
+                                setBaseMonth(targetBase);
+                                onMonthChange?.(targetBase);
+                              } else {
+                                rootRangeRef.current
+                                  ?.querySelector<HTMLElement>(
+                                    `[data-date="${nextKey}"]`
+                                  )
+                                  ?.focus();
+                              }
+                            } else if (res.monthDelta) {
+                              changeBaseMonth(res.monthDelta);
+                            }
+                          }}
                           {...slotProps?.day}
                         />
                       );

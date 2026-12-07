@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import {
   Box,
   Button,
@@ -12,6 +12,10 @@ import ChevronLeftIcon from "@mui/icons-material/ChevronLeft";
 import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import ArrowDropDownIcon from "@mui/icons-material/ArrowDropDown";
 import { usePickerAdapter } from "../context/LocalizationProvider";
+import {
+  findNextGridOptionIndex,
+  resolveDayGridKeyAction,
+} from "../engine/calendarKeyboard";
 import {
   joinPickerClasses,
   pickersClasses,
@@ -60,12 +64,41 @@ export function YearCalendar<TDate = any>(inProps: YearCalendarProps<TDate>) {
   const base = value && adapter.isValid(value) ? value : adapter.date()!;
   const startYear = minDate ? adapter.getYear(minDate) : 1900;
   const endYear = maxDate ? adapter.getYear(maxDate) : 2099;
+  const nowYear = adapter.getYear(adapter.date()!);
 
   const years = useMemo(() => {
     const arr: number[] = [];
     for (let y = startYear; y <= endYear; y++) arr.push(y);
     return yearsOrder === "desc" ? arr.reverse() : arr;
   }, [startYear, endYear, yearsOrder]);
+
+  const isYearDisabledAt = (idx: number): boolean => {
+    const y = years[idx];
+    if (y === undefined) return true;
+    const candidate = adapter.setYear(base, y);
+    return (
+      Boolean(disablePast && y < nowYear) ||
+      Boolean(disableFuture && y > nowYear) ||
+      Boolean(shouldDisableYear?.(candidate))
+    );
+  };
+
+  const defaultFocusedIdx = (() => {
+    if (value && adapter.isValid(value)) {
+      const selIdx = years.indexOf(adapter.getYear(value));
+      if (selIdx >= 0 && !isYearDisabledAt(selIdx)) return selIdx;
+    }
+    const nowIdx = years.indexOf(nowYear);
+    if (nowIdx >= 0 && !isYearDisabledAt(nowIdx)) return nowIdx;
+    const first = years.findIndex((_, idx) => !isYearDisabledAt(idx));
+    return first >= 0 ? first : 0;
+  })();
+
+  const [focusedIdx, setFocusedIdx] = useState(defaultFocusedIdx);
+  const buttonRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const tabTargetIdx = !isYearDisabledAt(focusedIdx)
+    ? focusedIdx
+    : defaultFocusedIdx;
 
   return (
     <Box
@@ -82,23 +115,43 @@ export function YearCalendar<TDate = any>(inProps: YearCalendarProps<TDate>) {
         overflowY: "auto",
       }}
     >
-      {years.map((y) => {
+      {years.map((y, idx) => {
         const candidate = adapter.setYear(base, y);
-        const nowYear = adapter.getYear(adapter.date()!);
-        const disabled =
-          Boolean(disablePast && y < nowYear) ||
-          Boolean(disableFuture && y > nowYear) ||
-          Boolean(shouldDisableYear?.(candidate));
+        const disabled = isYearDisabledAt(idx);
         const selected = Boolean(value && adapter.getYear(value) === y);
 
         return (
           <Button
             key={y}
+            ref={(el) => {
+              buttonRefs.current[idx] = el;
+            }}
+            tabIndex={idx === tabTargetIdx ? 0 : -1}
             size="small"
             disabled={disabled}
             variant={selected ? "contained" : "text"}
             color={selected ? "primary" : "inherit"}
+            onFocus={() => setFocusedIdx(idx)}
             onClick={() => onChange?.(candidate)}
+            onKeyDown={(e) => {
+              if (e.key === " " || e.key === "Enter") {
+                e.preventDefault();
+                if (!disabled) onChange?.(candidate);
+                return;
+              }
+              const nextIdx = findNextGridOptionIndex(
+                e.key,
+                idx,
+                yearsPerRow,
+                years.length,
+                isYearDisabledAt
+              );
+              if (nextIdx !== null) {
+                e.preventDefault();
+                setFocusedIdx(nextIdx);
+                buttonRefs.current[nextIdx]?.focus();
+              }
+            }}
             sx={{ borderRadius: 4, minWidth: 0 }}
           >
             {y}
@@ -146,6 +199,50 @@ export function MonthCalendar<TDate = any>(inProps: MonthCalendarProps<TDate>) {
   const monthNames = adapter.getMonthNames("short");
   const now = adapter.date()!;
 
+  const isMonthDisabledAt = (idx: number): boolean => {
+    const candidate = adapter.startOfMonth(adapter.setMonth(base, idx));
+    return (
+      Boolean(
+        disablePast &&
+          adapter.isBefore(
+            adapter.endOfMonth(candidate),
+            adapter.startOfMonth(now)
+          )
+      ) ||
+      Boolean(
+        disableFuture && adapter.isAfter(candidate, adapter.endOfMonth(now))
+      ) ||
+      Boolean(
+        minDate &&
+          adapter.isBefore(
+            adapter.endOfMonth(candidate),
+            adapter.startOfMonth(minDate)
+          )
+      ) ||
+      Boolean(
+        maxDate && adapter.isAfter(candidate, adapter.endOfMonth(maxDate))
+      ) ||
+      Boolean(shouldDisableMonth?.(candidate))
+    );
+  };
+
+  const defaultFocusedIdx = (() => {
+    if (value && adapter.isValid(value)) {
+      const mIdx = adapter.getMonth(value);
+      if (!isMonthDisabledAt(mIdx)) return mIdx;
+    }
+    const nowM = adapter.getMonth(now);
+    if (!isMonthDisabledAt(nowM)) return nowM;
+    const first = monthNames.findIndex((_, idx) => !isMonthDisabledAt(idx));
+    return first >= 0 ? first : 0;
+  })();
+
+  const [focusedIdx, setFocusedIdx] = useState(defaultFocusedIdx);
+  const buttonRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const tabTargetIdx = !isMonthDisabledAt(focusedIdx)
+    ? focusedIdx
+    : defaultFocusedIdx;
+
   return (
     <Box
       className={joinPickerClasses(
@@ -161,30 +258,7 @@ export function MonthCalendar<TDate = any>(inProps: MonthCalendarProps<TDate>) {
     >
       {monthNames.map((name, idx) => {
         const candidate = adapter.startOfMonth(adapter.setMonth(base, idx));
-        const disabled =
-          Boolean(
-            disablePast &&
-              adapter.isBefore(
-                adapter.endOfMonth(candidate),
-                adapter.startOfMonth(now)
-              )
-          ) ||
-          Boolean(
-            disableFuture &&
-              adapter.isAfter(candidate, adapter.endOfMonth(now))
-          ) ||
-          Boolean(
-            minDate &&
-              adapter.isBefore(
-                adapter.endOfMonth(candidate),
-                adapter.startOfMonth(minDate)
-              )
-          ) ||
-          Boolean(
-            maxDate &&
-              adapter.isAfter(candidate, adapter.endOfMonth(maxDate))
-          ) ||
-          Boolean(shouldDisableMonth?.(candidate));
+        const disabled = isMonthDisabledAt(idx);
 
         const selected = Boolean(
           value &&
@@ -195,11 +269,35 @@ export function MonthCalendar<TDate = any>(inProps: MonthCalendarProps<TDate>) {
         return (
           <Button
             key={name}
+            ref={(el) => {
+              buttonRefs.current[idx] = el;
+            }}
+            tabIndex={idx === tabTargetIdx ? 0 : -1}
             size="small"
             disabled={disabled}
             variant={selected ? "contained" : "text"}
             color={selected ? "primary" : "inherit"}
+            onFocus={() => setFocusedIdx(idx)}
             onClick={() => onChange?.(adapter.setMonth(base, idx))}
+            onKeyDown={(e) => {
+              if (e.key === " " || e.key === "Enter") {
+                e.preventDefault();
+                if (!disabled) onChange?.(adapter.setMonth(base, idx));
+                return;
+              }
+              const nextIdx = findNextGridOptionIndex(
+                e.key,
+                idx,
+                monthsPerRow,
+                monthNames.length,
+                isMonthDisabledAt
+              );
+              if (nextIdx !== null) {
+                e.preventDefault();
+                setFocusedIdx(nextIdx);
+                buttonRefs.current[nextIdx]?.focus();
+              }
+            }}
             sx={{ borderRadius: 4, minWidth: 0 }}
           >
             {name}
@@ -320,12 +418,55 @@ export function DateCalendar<TDate = any>(inProps: DateCalendarProps<TDate>) {
     onChange?.(next, selectionState);
   };
 
+  const headerLabelId = useId();
+  const dayGridRef = useRef<HTMLDivElement | null>(null);
+  const [focusedDay, setFocusedDay] = useState<TDate | null>(null);
+  const pendingFocusDateRef = useRef<string | null>(null);
+
   const weekdays = adapter.getWeekdays("narrow");
+  const longWeekdays = adapter.getWeekdays("long");
   const weekStart = adapter.getWeekStart?.() ?? 0;
   const today = adapter.date()!;
   const DaySlot = slots?.day ?? PickersDay;
   const LeftArrow = slots?.leftArrowIcon ?? ChevronLeftIcon;
   const RightArrow = slots?.rightArrowIcon ?? ChevronRightIcon;
+
+  const isDayDisabled = (day: TDate): boolean =>
+    disabled ||
+    Boolean(
+      validateDate(adapter, day, {
+        minDate,
+        maxDate,
+        disablePast,
+        disableFuture,
+        shouldDisableDate,
+      })
+    );
+
+  useEffect(() => {
+    const pendingKey = pendingFocusDateRef.current;
+    if (!pendingKey || !dayGridRef.current) return;
+    const btn = dayGridRef.current.querySelector<HTMLElement>(
+      `[data-date="${pendingKey}"]`
+    );
+    if (btn) {
+      pendingFocusDateRef.current = null;
+      btn.focus();
+    }
+  }, [visibleMonth, focusedDay, activeView]);
+
+  const selectPickedDay = (picked: TDate) => {
+    const base = value && adapter.isValid(value) ? value : picked;
+    const merged = adapter.setDate(
+      adapter.setMonth(
+        adapter.setYear(base, adapter.getYear(picked)),
+        adapter.getMonth(picked)
+      ),
+      adapter.getDate(picked)
+    );
+    setFocusedDay(picked);
+    commitValue(merged);
+  };
 
   const minBoundMonth = useMemo(() => {
     const candidates: TDate[] = [];
@@ -388,6 +529,42 @@ export function DateCalendar<TDate = any>(inProps: DateCalendarProps<TDate>) {
 
   const monthLabel = adapter.format(visibleMonth, "MMMM YYYY");
 
+  const tabbableDayKey = (() => {
+    const candidatesInMonth = calendarWeeks
+      .flat()
+      .filter((d) => adapter.isSameMonth(d, visibleMonth) && !isDayDisabled(d));
+    if (
+      focusedDay &&
+      adapter.isSameMonth(focusedDay, visibleMonth) &&
+      !isDayDisabled(focusedDay)
+    ) {
+      return adapter.format(focusedDay, "YYYY-MM-DD");
+    }
+    if (
+      value &&
+      adapter.isValid(value) &&
+      adapter.isSameMonth(value, visibleMonth) &&
+      !isDayDisabled(value)
+    ) {
+      return adapter.format(value, "YYYY-MM-DD");
+    }
+    if (adapter.isSameMonth(today, visibleMonth) && !isDayDisabled(today)) {
+      return adapter.format(today, "YYYY-MM-DD");
+    }
+    return candidatesInMonth[0]
+      ? adapter.format(candidatesInMonth[0], "YYYY-MM-DD")
+      : null;
+  })();
+
+  const handleHeaderViewToggle = () => {
+    if (views.length <= 1) return;
+    if (views.length === 2) {
+      setView(activeView === views[0] ? views[1] : views[0]);
+      return;
+    }
+    setView(activeView === views[0] ? views[1] : views[0]);
+  };
+
   return (
     <Box
       {...htmlProps}
@@ -421,19 +598,12 @@ export function DateCalendar<TDate = any>(inProps: DateCalendarProps<TDate>) {
         }}
       >
         <Button
+          id={headerLabelId}
           size="small"
           color="inherit"
-          endIcon={<ArrowDropDownIcon />}
+          endIcon={views.length > 1 ? <ArrowDropDownIcon /> : undefined}
           disabled={disabled}
-          onClick={() => {
-            if (activeView === "day") {
-              setView(views.includes("year") ? "year" : views.includes("month") ? "month" : "day");
-            } else if (activeView === "year" && views.includes("month")) {
-              setView("month");
-            } else {
-              setView("day");
-            }
-          }}
+          onClick={handleHeaderViewToggle}
           sx={{ fontWeight: 600, textTransform: "none", fontSize: "0.95rem" }}
         >
           {monthLabel}
@@ -519,6 +689,9 @@ export function DateCalendar<TDate = any>(inProps: DateCalendarProps<TDate>) {
         />
       ) : (
         <Box
+          ref={dayGridRef}
+          role="grid"
+          aria-labelledby={headerLabelId}
           className={joinPickerClasses(
             pickersClasses.dayCalendar,
             "MuiDayCalendar-root",
@@ -528,6 +701,7 @@ export function DateCalendar<TDate = any>(inProps: DateCalendarProps<TDate>) {
         >
           {/* Weekday labels */}
           <Stack
+            role="row"
             direction="row"
             sx={{
               mb: 0.5,
@@ -536,14 +710,27 @@ export function DateCalendar<TDate = any>(inProps: DateCalendarProps<TDate>) {
             }}
           >
             {displayWeekNumber && (
-              <Box sx={{ width: 26, textAlign: "center" }}>
+              <Box
+                role="columnheader"
+                aria-label="Week number"
+                sx={{ width: 26, textAlign: "center" }}
+              >
                 <Typography variant="caption" color="text.secondary">
                   #
                 </Typography>
               </Box>
             )}
             {weekdays.map((wd, idx) => (
-              <Box key={`${wd}-${idx}`} sx={{ width: 36, textAlign: "center" }}>
+              <Box
+                key={`${wd}-${idx}`}
+                role="columnheader"
+                aria-label={longWeekdays[idx] ?? wd}
+                className={joinPickerClasses(
+                  pickersClasses.weekDayLabel,
+                  classes?.weekDayLabel
+                )}
+                sx={{ width: 36, textAlign: "center" }}
+              >
                 <Typography
                   variant="caption"
                   color="text.secondary"
@@ -557,6 +744,7 @@ export function DateCalendar<TDate = any>(inProps: DateCalendarProps<TDate>) {
 
           {/* Weeks */}
           <Stack
+            role="rowgroup"
             spacing={0.25}
             className={joinPickerClasses(
               pickersClasses.monthContainer,
@@ -567,11 +755,15 @@ export function DateCalendar<TDate = any>(inProps: DateCalendarProps<TDate>) {
             {calendarWeeks.map((week, wIdx) => (
               <Stack
                 key={wIdx}
+                role="row"
                 direction="row"
                 sx={{ alignItems: "center", justifyContent: "space-around" }}
               >
                 {displayWeekNumber && (
-                  <Box sx={{ width: 26, textAlign: "center" }}>
+                  <Box
+                    role="rowheader"
+                    sx={{ width: 26, textAlign: "center" }}
+                  >
                     <Typography variant="caption" color="text.secondary">
                       {adapter.getWeekNumber(week[0])}
                     </Typography>
@@ -580,20 +772,21 @@ export function DateCalendar<TDate = any>(inProps: DateCalendarProps<TDate>) {
                 {week.map((day, dIdx) => {
                   const outside = !adapter.isSameMonth(day, visibleMonth);
                   if (outside && !showDaysOutsideCurrentMonth) {
-                    return <Box key={dIdx} sx={{ width: 36, height: 36 }} />;
+                    return (
+                      <Box
+                        key={dIdx}
+                        aria-hidden="true"
+                        sx={{ width: 36, height: 36 }}
+                      />
+                    );
                   }
-                  const err = validateDate(adapter, day, {
-                    minDate,
-                    maxDate,
-                    disablePast,
-                    disableFuture,
-                    shouldDisableDate,
-                  });
-                  const isDayDisabled = disabled || Boolean(err);
+                  const dayDisabled = isDayDisabled(day);
                   const isSelected = Boolean(
                     value && adapter.isValid(value) && adapter.isSameDay(day, value)
                   );
                   const isToday = adapter.isSameDay(day, today);
+                  const dateKey = adapter.format(day, "YYYY-MM-DD");
+                  const isTabTarget = !dayDisabled && dateKey === tabbableDayKey;
 
                   return (
                     <DaySlot
@@ -603,19 +796,53 @@ export function DateCalendar<TDate = any>(inProps: DateCalendarProps<TDate>) {
                       selected={isSelected}
                       today={isToday}
                       outsideCurrentMonth={outside}
-                      disabled={isDayDisabled}
+                      disabled={dayDisabled}
+                      tabIndex={isTabTarget ? 0 : -1}
+                      dataDate={dateKey}
                       classes={classes}
-                      onClick={(picked: TDate) => {
-                        const base =
-                          value && adapter.isValid(value) ? value : picked;
-                        const merged = adapter.setDate(
-                          adapter.setMonth(
-                            adapter.setYear(base, adapter.getYear(picked)),
-                            adapter.getMonth(picked)
-                          ),
-                          adapter.getDate(picked)
+                      onFocus={() => setFocusedDay(day)}
+                      onClick={selectPickedDay}
+                      onKeyDown={(e: React.KeyboardEvent<HTMLButtonElement>) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          if (!dayDisabled) selectPickedDay(day);
+                          return;
+                        }
+                        const res = resolveDayGridKeyAction(
+                          e.key,
+                          day,
+                          adapter,
+                          isDayDisabled
                         );
-                        commitValue(merged);
+                        if (!res.handled) return;
+                        e.preventDefault();
+
+                        if (res.monthDelta === -1 && isPrevMonthDisabled) return;
+                        if (res.monthDelta === 1 && isNextMonthDisabled) return;
+
+                        if (res.nextDay) {
+                          const nextKey = adapter.format(
+                            res.nextDay,
+                            "YYYY-MM-DD"
+                          );
+                          setFocusedDay(res.nextDay);
+                          pendingFocusDateRef.current = nextKey;
+                          if (!adapter.isSameMonth(res.nextDay, visibleMonth)) {
+                            changeVisibleMonth(res.nextDay);
+                          } else {
+                            dayGridRef.current
+                              ?.querySelector<HTMLElement>(
+                                `[data-date="${nextKey}"]`
+                              )
+                              ?.focus();
+                          }
+                        } else if (res.monthDelta) {
+                          const targetMonth = adapter.addMonths(
+                            visibleMonth,
+                            res.monthDelta
+                          );
+                          changeVisibleMonth(targetMonth);
+                        }
                       }}
                       {...slotProps?.day}
                     />

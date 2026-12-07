@@ -9,6 +9,7 @@ import { validateDate } from "../engine/validation";
 import {
   resolveDefaultOpenTo,
   resolveDefaultPickerFormat,
+  resolveToolbarDateFormat,
 } from "../engine/viewsFormat";
 import { DateCalendar } from "./DateCalendar";
 import { PickerShell, type PickerDisplayMode } from "./PickerShell";
@@ -95,9 +96,10 @@ function createDatePicker(
     };
 
     const OpenIcon = slots?.openPickerIcon ?? CalendarTodayIcon;
+    const toolbarFormat = resolveToolbarDateFormat(views);
     const toolbarVal =
       draftValue && adapter.isValid(draftValue)
-        ? adapter.format(draftValue, "ddd, MMM D")
+        ? adapter.format(draftValue, toolbarFormat)
         : "";
 
     return (

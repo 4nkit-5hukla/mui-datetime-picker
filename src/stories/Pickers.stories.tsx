@@ -435,3 +435,60 @@ export const ViewsDefaultsAndLocalizedCalendar: Story = {
     );
   },
 };
+
+export const AccessibleDayGridAndKeyboardNavigation: Story = {
+  render: () => {
+    const [date, setDate] = useState(dayjs("2026-06-15"));
+    const [range, setRange] = useState<[ReturnType<typeof dayjs> | null, ReturnType<typeof dayjs> | null]>([
+      dayjs("2026-06-10"),
+      dayjs("2026-06-18"),
+    ]);
+    return (
+      <Stack spacing={3}>
+        <Typography variant="body2" color="text.secondary">
+          Full WAI-ARIA day grid (role="grid", columnheader .MU-NI-weekDayLabel, gridcell) with roving tabIndex, Arrow/Home/End/PageUp/PageDown/Enter keyboard navigation:
+        </Typography>
+        <DateCalendar
+          value={date}
+          onChange={(v) => v && setDate(v)}
+          shouldDisableDate={(d) => d.date() === 16}
+          sx={{
+            "& .MU-NI-weekDayLabel": {
+              fontWeight: 700,
+              color: "primary.main",
+            },
+          }}
+        />
+        <DateRangeCalendar value={range} onChange={setRange} />
+      </Stack>
+    );
+  },
+};
+
+export const AccessibleTimeClockAndViewsToolbar: Story = {
+  render: () => {
+    const [time, setTime] = useState(dayjs("2026-06-15T10:30"));
+    const [ymDate, setYmDate] = useState(dayjs("2026-06-01"));
+    return (
+      <Stack direction={{ xs: "column", md: "row" }} spacing={4} alignItems="flex-start">
+        <Stack spacing={1}>
+          <Typography variant="body2" color="text.secondary">
+            TimeClock listbox dial (keyboard Arrow/Home/End/PageUp/PageDown/Enter + touch):
+          </Typography>
+          <TimeClock value={time} onChange={(v) => v && setTime(v)} ampm />
+        </Stack>
+        <Stack spacing={1}>
+          <Typography variant="body2" color="text.secondary">
+            StaticDatePicker views=["year", "month"] (MMMM YYYY toolbar + bounded header toggle):
+          </Typography>
+          <StaticDatePicker
+            views={["year", "month"]}
+            openTo="month"
+            value={ymDate}
+            onChange={(v) => v && setYmDate(v)}
+          />
+        </Stack>
+      </Stack>
+    );
+  },
+};

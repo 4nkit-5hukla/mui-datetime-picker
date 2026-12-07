@@ -54,3 +54,22 @@ export function resolveDefaultPickerFormat(
   if (kind === "time") return timeFmt;
   return `${dateFmt} ${timeFmt}`;
 }
+
+/**
+ * Resolves the formatted date token string used in the picker toolbar from `views`
+ * (matching MUI X `resolveDateFormat(..., isInToolbar = true)`).
+ */
+export function resolveToolbarDateFormat(
+  views?: readonly DateOrTimeView[]
+): string {
+  if (!views || views.length === 0) return "ddd, MMM D";
+  const hasYear = views.includes("year");
+  const hasMonth = views.includes("month");
+  const hasDay = views.includes("day");
+
+  if (hasYear && !hasMonth && !hasDay) return "YYYY";
+  if (hasMonth && !hasYear && !hasDay) return "MMMM";
+  if (hasYear && hasMonth && !hasDay) return "MMMM YYYY";
+  if (hasMonth && hasDay && !hasYear) return "MMMM D";
+  return "ddd, MMM D";
+}

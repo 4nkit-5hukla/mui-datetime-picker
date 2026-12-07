@@ -1,3 +1,4 @@
+import type React from "react";
 import { ButtonBase, alpha, useTheme } from "@mui/material";
 import {
   joinPickerClasses,
@@ -16,8 +17,13 @@ export interface PickersDayProps<TDate = any> {
   isRangeStart?: boolean;
   isRangeEnd?: boolean;
   isHovered?: boolean;
+  tabIndex?: number;
+  role?: string;
+  dataDate?: string;
   onClick?: (day: TDate) => void;
   onMouseEnter?: (day: TDate) => void;
+  onKeyDown?: (event: React.KeyboardEvent<HTMLButtonElement>) => void;
+  onFocus?: (event: React.FocusEvent<HTMLButtonElement>) => void;
   className?: string;
   classes?: Partial<PickersClasses>;
   sx?: Record<string, any>;
@@ -34,8 +40,13 @@ export function PickersDay<TDate = any>({
   isRangeStart = false,
   isRangeEnd = false,
   isHovered = false,
+  tabIndex,
+  role = "gridcell",
+  dataDate,
   onClick,
   onMouseEnter,
+  onKeyDown,
+  onFocus,
   className,
   classes,
   sx,
@@ -45,10 +56,16 @@ export function PickersDay<TDate = any>({
 
   return (
     <ButtonBase
+      role={role}
+      tabIndex={tabIndex}
       disabled={disabled}
+      data-date={dataDate}
       onClick={() => onClick?.(day)}
       onMouseEnter={() => onMouseEnter?.(day)}
+      onKeyDown={onKeyDown}
+      onFocus={onFocus}
       aria-selected={isEndCap}
+      aria-disabled={disabled || undefined}
       aria-current={today ? "date" : undefined}
       className={joinPickerClasses(
         pickersClasses.day,

@@ -1,5 +1,5 @@
 import type React from "react";
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import {
   Box,
   Button,
@@ -75,6 +75,7 @@ export function TimeClock<TDate = any>(inProps: TimeClockProps<TDate>) {
     onViewChange?.(next);
   };
 
+  const clockId = useId();
   const dialRef = useRef<HTMLDivElement | null>(null);
   const [isDragging, setIsDragging] = useState(false);
 
@@ -82,6 +83,18 @@ export function TimeClock<TDate = any>(inProps: TimeClockProps<TDate>) {
   const minutes = adapter.getMinutes(activeDate);
   const seconds = adapter.getSeconds(activeDate);
   const isPm = hours24 >= 12;
+
+  const displayedHour = is12h ? hours24 % 12 || 12 : hours24;
+  const activeOptionId =
+    activeView === "hours"
+      ? `${clockId}-hours-${displayedHour}`
+      : activeView === "minutes"
+        ? minutes % 5 === 0
+          ? `${clockId}-minutes-${minutes}`
+          : undefined
+        : seconds % 5 === 0
+          ? `${clockId}-seconds-${seconds}`
+          : undefined;
 
   const commit = (next: TDate, advance = false) => {
     if (readOnly || disabled) return;
@@ -92,6 +105,85 @@ export function TimeClock<TDate = any>(inProps: TimeClockProps<TDate>) {
       if (idx >= 0 && idx < views.length - 1) {
         setView(views[idx + 1]);
       }
+    }
+  };
+
+  const applyTimeUnit = (val: number): TDate =>
+    activeView === "hours"
+      ? adapter.setHours(activeDate, val)
+      : activeView === "minutes"
+        ? adapter.setMinutes(activeDate, val)
+        : adapter.setSeconds(activeDate, val);
+
+  const isUnitValid = (val: number): boolean =>
+    isClockSlotValid(adapter, applyTimeUnit(val), activeView, {
+      minTime,
+      maxTime,
+      minDateTime,
+      maxDateTime,
+      disablePast,
+      disableFuture,
+      shouldDisableTime,
+      minutesStep,
+    });
+
+  const handleDialKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (readOnly || disabled) return;
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      commit(activeDate, true);
+      return;
+    }
+
+    const max = activeView === "hours" ? 24 : 60;
+    const step =
+      activeView === "minutes" ? Math.max(1, minutesStep) : 1;
+    const cur =
+      activeView === "hours"
+        ? hours24
+        : activeView === "minutes"
+          ? minutes
+          : seconds;
+
+    const findStepped = (startVal: number, dir: 1 | -1): number | null => {
+      const limit = Math.ceil(max / step);
+      let val = ((startVal % max) + max) % max;
+      for (let i = 0; i < limit; i++) {
+        if (isUnitValid(val)) return val;
+        val = ((val + dir * step) % max + max) % max;
+      }
+      return null;
+    };
+
+    const findBoundary = (fromStart: boolean): number | null => {
+      const candidates: number[] = [];
+      for (let v = 0; v < max; v += step) candidates.push(v);
+      if (!fromStart) candidates.reverse();
+      return candidates.find((v) => isUnitValid(v)) ?? null;
+    };
+
+    let nextVal: number | null = null;
+    if (e.key === "ArrowUp" || e.key === "ArrowRight") {
+      nextVal = findStepped(cur + step, 1);
+    } else if (e.key === "ArrowDown" || e.key === "ArrowLeft") {
+      nextVal = findStepped(cur - step, -1);
+    } else if (e.key === "PageUp") {
+      const jump = activeView === "hours" ? 5 : Math.max(5, step);
+      nextVal = findStepped(cur + jump, 1);
+    } else if (e.key === "PageDown") {
+      const jump = activeView === "hours" ? 5 : Math.max(5, step);
+      nextVal = findStepped(cur - jump, -1);
+    } else if (e.key === "Home") {
+      nextVal = findBoundary(true);
+    } else if (e.key === "End") {
+      nextVal = findBoundary(false);
+    } else {
+      return;
+    }
+
+    e.preventDefault();
+    if (nextVal !== null) {
+      commit(applyTimeUnit(nextVal), false);
     }
   };
 
@@ -313,11 +405,14 @@ export function TimeClock<TDate = any>(inProps: TimeClockProps<TDate>) {
       <Box
         ref={dialRef}
         role="listbox"
+        tabIndex={disabled ? -1 : 0}
         aria-label={`Time clock ${activeView}`}
+        aria-activedescendant={activeOptionId}
         className={joinPickerClasses(
           pickersClasses.clockSquareMask,
           classes?.clockSquareMask
         )}
+        onKeyDown={handleDialKeyDown}
         onMouseDown={(e: React.MouseEvent) => {
           setIsDragging(true);
           handlePointer(e.clientX, e.clientY, false);
@@ -331,6 +426,25 @@ export function TimeClock<TDate = any>(inProps: TimeClockProps<TDate>) {
             handlePointer(e.clientX, e.clientY, true);
           }
         }}
+        onTouchStart={(e: React.TouchEvent) => {
+          const touch = e.touches[0];
+          if (!touch) return;
+          setIsDragging(true);
+          handlePointer(touch.clientX, touch.clientY, false);
+        }}
+        onTouchMove={(e: React.TouchEvent) => {
+          const touch = e.touches[0];
+          if (isDragging && touch) {
+            handlePointer(touch.clientX, touch.clientY, false);
+          }
+        }}
+        onTouchEnd={(e: React.TouchEvent) => {
+          if (isDragging) {
+            setIsDragging(false);
+            const touch = e.changedTouches[0];
+            if (touch) handlePointer(touch.clientX, touch.clientY, true);
+          }
+        }}
         sx={{
           position: "relative",
           width: CLOCK_SIZE,
@@ -339,6 +453,11 @@ export function TimeClock<TDate = any>(inProps: TimeClockProps<TDate>) {
           borderRadius: "50%",
           bgcolor: alpha(theme.palette.text.primary, 0.06),
           cursor: disabled || readOnly ? "default" : "pointer",
+          touchAction: "none",
+          "&:focus-visible": {
+            outline: `2px solid ${theme.palette.primary.main}`,
+            outlineOffset: 4,
+          },
         }}
       >
         {/* Clock Pin */}
@@ -439,8 +558,12 @@ export function TimeClock<TDate = any>(inProps: TimeClockProps<TDate>) {
           return (
             <Typography
               key={num}
-              variant="body2"
+              id={`${clockId}-${activeView}-${num}`}
+              role="option"
+              aria-label={`${num} ${activeView}`}
+              aria-selected={isSelected}
               aria-disabled={slotDisabled || undefined}
+              variant="body2"
               sx={{
                 position: "absolute",
                 left: x - 14,
@@ -492,8 +615,12 @@ export function TimeClock<TDate = any>(inProps: TimeClockProps<TDate>) {
             return (
               <Typography
                 key={num}
-                variant="caption"
+                id={`${clockId}-hours-${num}`}
+                role="option"
+                aria-label={`${num} hours`}
+                aria-selected={isSelected}
                 aria-disabled={slotDisabled || undefined}
+                variant="caption"
                 sx={{
                   position: "absolute",
                   left: x - 12,

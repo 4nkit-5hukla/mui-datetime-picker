@@ -3,7 +3,7 @@ import "dayjs/locale/fr";
 import "dayjs/locale/zh-cn";
 import { createTheme, ThemeProvider } from "@mui/material/styles";
 import { TextField } from "@mui/material";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { AdapterDayjs } from "../adapters/AdapterDayjs";
 import {
@@ -137,7 +137,7 @@ describe("mui-datetime-picker components", () => {
     );
 
     fireEvent.click(screen.getByLabelText("Choose date"));
-    fireEvent.click(screen.getByRole("button", { name: "20" }));
+    fireEvent.click(screen.getByRole("gridcell", { name: "20" }));
     expect(onChange).toHaveBeenCalled();
     expect(onChange.mock.calls[0][0].format("YYYY-MM-DD")).toBe("2026-06-20");
   });
@@ -175,7 +175,7 @@ describe("mui-datetime-picker components", () => {
     );
     expect(screen.getByLabelText("Direct Adapter")).toBeInTheDocument();
     fireEvent.click(screen.getByLabelText("Choose date"));
-    fireEvent.click(screen.getByRole("button", { name: "18" }));
+    fireEvent.click(screen.getByRole("gridcell", { name: "18" }));
     expect(onChange).toHaveBeenCalledTimes(1);
   });
 
@@ -266,7 +266,7 @@ describe("mui-datetime-picker components", () => {
 
     // Clicking opens the dialog; day click waits until OK/accept
     fireEvent.click(input);
-    fireEvent.click(screen.getByRole("button", { name: "18" }));
+    fireEvent.click(screen.getByRole("gridcell", { name: "18" }));
     expect(onChange).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole("button", { name: "OK" }));
@@ -315,7 +315,7 @@ describe("mui-datetime-picker components", () => {
 
     // Pressing Enter opens dialog; picking day does not emit onChange until OK
     fireEvent.keyDown(dateInput, { key: "Enter" });
-    fireEvent.click(screen.getByRole("button", { name: "22" }));
+    fireEvent.click(screen.getByRole("gridcell", { name: "22" }));
     expect(onDateChange).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "OK" }));
     expect(onDateChange).toHaveBeenCalledTimes(1);
@@ -402,13 +402,13 @@ describe("mui-datetime-picker components", () => {
     );
 
     // Initial position is "start"; picking June 12 (<= June 15) keeps end -> [June 12, June 15], position -> "end"
-    fireEvent.click(screen.getByRole("button", { name: "12" }));
+    fireEvent.click(screen.getByRole("gridcell", { name: "12" }));
     expect(onChange.mock.calls[0][0][0].format("YYYY-MM-DD")).toBe("2026-06-12");
     expect(onChange.mock.calls[0][0][1].format("YYYY-MM-DD")).toBe("2026-06-15");
     expect(onPosChange).toHaveBeenLastCalledWith("end");
 
     // Picking at "end" with a day BEFORE start (June 5 < June 12) resets to [June 5, null] and keeps position="end"
-    fireEvent.click(screen.getByRole("button", { name: "5" }));
+    fireEvent.click(screen.getByRole("gridcell", { name: "5" }));
     expect(onChange.mock.calls[1][0][0].format("YYYY-MM-DD")).toBe("2026-06-05");
     expect(onChange.mock.calls[1][0][1]).toBeNull();
     expect(onPosChange).toHaveBeenLastCalledWith("end");
@@ -425,11 +425,11 @@ describe("mui-datetime-picker components", () => {
       />
     );
     // At position "start", June 20 is enabled
-    expect(screen.getByRole("button", { name: "20" })).not.toBeDisabled();
+    expect(screen.getByRole("gridcell", { name: "20" })).not.toBeDisabled();
     // Click June 5 to advance position -> "end"
-    fireEvent.click(screen.getByRole("button", { name: "5" }));
+    fireEvent.click(screen.getByRole("gridcell", { name: "5" }));
     // At position "end", June 20 (>= 5 + 10) becomes disabled
-    expect(screen.getByRole("button", { name: "20" })).toBeDisabled();
+    expect(screen.getByRole("gridcell", { name: "20" })).toBeDisabled();
   });
 
   it("supports DateCalendar onMonthChange, onYearChange, min/max arrow disabling, aria-label, and MuiDayCalendar-* classes", () => {
@@ -523,5 +523,246 @@ describe("mui-datetime-picker components", () => {
     } finally {
       dayjs.locale(prev);
     }
+  });
+
+  it("renders ARIA grid roles, columnheaders with MU-NI-weekDayLabel, and gridcell states on DateCalendar and DateRangeCalendar (#32)", () => {
+    const { container } = render(
+      <LocalizationProvider dateAdapter={AdapterDayjs}>
+        <DateCalendar
+          defaultValue={dayjs("2026-06-15")}
+          shouldDisableDate={(d) => d.date() === 16}
+        />
+      </LocalizationProvider>
+    );
+
+    const grid = screen.getByRole("grid");
+    const labelledBy = grid.getAttribute("aria-labelledby");
+    expect(labelledBy).toBeTruthy();
+    expect(document.getElementById(labelledBy!)?.textContent).toContain("June 2026");
+
+    const columnHeaders = within(grid).getAllByRole("columnheader");
+    expect(columnHeaders).toHaveLength(7);
+    expect(columnHeaders[0]).toHaveClass("MU-NI-weekDayLabel");
+    expect(columnHeaders[0]).toHaveAttribute("aria-label", "Sunday");
+    expect(columnHeaders[1]).toHaveAttribute("aria-label", "Monday");
+
+    expect(container.querySelectorAll('.MuiDayCalendar-monthContainer [role="row"]').length).toBeGreaterThanOrEqual(4);
+
+    const selectedCell = screen.getByRole("gridcell", { name: "15" });
+    expect(selectedCell).toHaveAttribute("aria-selected", "true");
+
+    const disabledCell = screen.getByRole("gridcell", { name: "16" });
+    expect(disabledCell).toBeDisabled();
+    expect(disabledCell).toHaveAttribute("aria-disabled", "true");
+
+    render(
+      <LocalizationProvider dateAdapter={AdapterDayjs}>
+        <DateRangeCalendar
+          calendars={2}
+          defaultValue={[dayjs("2026-06-10"), dayjs("2026-06-14")]}
+        />
+      </LocalizationProvider>
+    );
+
+    const grids = screen.getAllByRole("grid");
+    expect(grids.length).toBe(3); // 1 from DateCalendar + 2 from DateRangeCalendar
+    const juneRangeLabel = document.getElementById(grids[1].getAttribute("aria-labelledby")!);
+    const julyRangeLabel = document.getElementById(grids[2].getAttribute("aria-labelledby")!);
+    expect(juneRangeLabel?.textContent).toContain("June 2026");
+    expect(julyRangeLabel?.textContent).toContain("July 2026");
+  });
+
+  it("supports roving tabIndex and keyboard navigation in DateCalendar, MonthCalendar, and YearCalendar (#33)", () => {
+    const onChange = vi.fn();
+    const onMonthChange = vi.fn();
+    const rDay = render(
+      <LocalizationProvider dateAdapter={AdapterDayjs}>
+        <DateCalendar
+          defaultValue={dayjs("2026-06-15")}
+          shouldDisableDate={(d) => d.month() === 5 && d.date() === 16}
+          onChange={onChange}
+          onMonthChange={onMonthChange}
+        />
+      </LocalizationProvider>
+    );
+
+    const day14 = screen.getByRole("gridcell", { name: "14" });
+    const day15 = screen.getByRole("gridcell", { name: "15" });
+    expect(day15).toHaveAttribute("tabindex", "0");
+    expect(day14).toHaveAttribute("tabindex", "-1");
+
+    day15.focus();
+    // ArrowRight skips disabled June 16 and focuses June 17
+    fireEvent.keyDown(day15, { key: "ArrowRight" });
+    expect(document.activeElement).toBe(screen.getByRole("gridcell", { name: "17" }));
+
+    // ArrowLeft skips disabled June 16 back to June 15
+    fireEvent.keyDown(document.activeElement!, { key: "ArrowLeft" });
+    expect(document.activeElement).toBe(screen.getByRole("gridcell", { name: "15" }));
+
+    // ArrowDown moves +1 week to June 22; ArrowUp moves back to June 15
+    fireEvent.keyDown(document.activeElement!, { key: "ArrowDown" });
+    expect(document.activeElement).toBe(screen.getByRole("gridcell", { name: "22" }));
+    fireEvent.keyDown(document.activeElement!, { key: "ArrowUp" });
+    expect(document.activeElement).toBe(screen.getByRole("gridcell", { name: "15" }));
+
+    // Home -> Sunday June 14; End -> Saturday June 20; Enter selects June 20
+    fireEvent.keyDown(document.activeElement!, { key: "Home" });
+    expect(document.activeElement).toBe(screen.getByRole("gridcell", { name: "14" }));
+    fireEvent.keyDown(document.activeElement!, { key: "End" });
+    expect(document.activeElement).toBe(screen.getByRole("gridcell", { name: "20" }));
+    fireEvent.keyDown(document.activeElement!, { key: "Enter" });
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange.mock.calls[0][0].format("YYYY-MM-DD")).toBe("2026-06-20");
+
+    // PageDown -> July 2026 + fires onMonthChange; PageUp -> June 2026
+    fireEvent.keyDown(document.activeElement!, { key: "PageDown" });
+    expect(onMonthChange).toHaveBeenCalledWith(expect.anything());
+    expect(onMonthChange.mock.calls[0][0].format("YYYY-MM")).toBe("2026-07");
+    expect(screen.getByText("July 2026")).toBeInTheDocument();
+    expect(document.activeElement).toBe(screen.getByRole("gridcell", { name: "20" }));
+
+    fireEvent.keyDown(document.activeElement!, { key: "PageUp" });
+    expect(onMonthChange.mock.calls[1][0].format("YYYY-MM")).toBe("2026-06");
+    expect(screen.getByText("June 2026")).toBeInTheDocument();
+    rDay.unmount();
+
+    // MonthCalendar & YearCalendar keyboard navigation
+    const onMonthSelect = vi.fn();
+    const rMonth = render(
+      <DateCalendar
+        views={["year", "month"]}
+        openTo="month"
+        defaultValue={dayjs("2026-06-15")}
+        onChange={onMonthSelect}
+      />
+    );
+    const junBtn = screen.getByRole("button", { name: /^Jun$/i });
+    expect(junBtn).toHaveAttribute("tabindex", "0");
+    junBtn.focus();
+    fireEvent.keyDown(junBtn, { key: "ArrowRight" });
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: /^Jul$/i }));
+    fireEvent.keyDown(document.activeElement!, { key: "Enter" });
+    expect(onMonthSelect.mock.calls[0][0].format("YYYY-MM")).toBe("2026-07");
+    rMonth.unmount();
+
+    const onYearSelect = vi.fn();
+    render(
+      <DateCalendar
+        views={["year"]}
+        openTo="year"
+        defaultValue={dayjs("2026-06-15")}
+        onChange={onYearSelect}
+      />
+    );
+    const yr2026 = screen.getByRole("button", { name: "2026" });
+    expect(yr2026).toHaveAttribute("tabindex", "0");
+    yr2026.focus();
+    fireEvent.keyDown(yr2026, { key: "ArrowDown" });
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "2029" }));
+    fireEvent.keyDown(document.activeElement!, { key: "Enter" });
+    expect(onYearSelect.mock.calls[0][0].format("YYYY")).toBe("2029");
+  });
+
+  it("supports listbox ARIA options, keyboard navigation, and touch scrubbing on TimeClock (#34)", () => {
+    const onChange = vi.fn();
+    render(
+      <TimeClock
+        defaultValue={dayjs("2026-06-15T10:30")}
+        minutesStep={5}
+        minTime={dayjs("2026-06-15T09:00")}
+        maxTime={dayjs("2026-06-15T11:30")}
+        onChange={onChange}
+      />
+    );
+
+    const listbox = screen.getByRole("listbox");
+    expect(listbox).toHaveAttribute("tabindex", "0");
+
+    const opt10 = screen.getByRole("option", { name: "10 hours" });
+    const opt8 = screen.getByRole("option", { name: "8 hours" });
+    expect(opt10).toHaveAttribute("aria-selected", "true");
+    expect(listbox).toHaveAttribute("aria-activedescendant", opt10.id);
+    expect(opt8).toHaveAttribute("aria-disabled", "true");
+
+    // ArrowUp steps hour from 10 -> 11
+    fireEvent.keyDown(listbox, { key: "ArrowUp" });
+    expect(onChange).toHaveBeenCalled();
+    expect(onChange.mock.calls.at(-1)?.[0].format("HH:mm")).toBe("11:30");
+    expect(screen.getByRole("option", { name: "11 hours" })).toHaveAttribute("aria-selected", "true");
+
+    // Enter commits hour and advances to minutes view
+    fireEvent.keyDown(listbox, { key: "Enter" });
+    const min30 = screen.getByRole("option", { name: "30 minutes" });
+    expect(min30).toHaveAttribute("aria-selected", "true");
+
+    // PageDown decreases minutes by 5 -> 25 minutes
+    fireEvent.keyDown(listbox, { key: "PageDown" });
+    expect(onChange.mock.calls.at(-1)?.[0].format("HH:mm")).toBe("11:25");
+
+    // Touch scrub picks angle on clock face (3 o'clock = 15 minutes)
+    vi.spyOn(listbox, "getBoundingClientRect").mockReturnValue({
+      left: 0,
+      top: 0,
+      width: 220,
+      height: 220,
+      right: 220,
+      bottom: 220,
+      x: 0,
+      y: 0,
+      toJSON: () => {},
+    });
+    fireEvent.touchStart(listbox, { touches: [{ clientX: 200, clientY: 110 }] });
+    fireEvent.touchMove(listbox, { touches: [{ clientX: 200, clientY: 110 }] });
+    fireEvent.touchEnd(listbox, { changedTouches: [{ clientX: 200, clientY: 110 }] });
+    expect(onChange.mock.calls.at(-1)?.[0].format("HH:mm")).toBe("11:15");
+  });
+
+  it("keeps DateCalendar header view toggle within allowed views (#35)", () => {
+    const { container } = render(
+      <DateCalendar
+        views={["year", "month"]}
+        openTo="month"
+        defaultValue={dayjs("2026-06-15")}
+      />
+    );
+
+    const header = container.querySelector(".MU-NI-calendarHeader") as HTMLElement;
+    expect(screen.getByRole("button", { name: /^Jun$/i })).toBeInTheDocument();
+    expect(screen.queryByRole("gridcell")).not.toBeInTheDocument();
+
+    // Header click toggles month -> year
+    fireEvent.click(within(header).getByRole("button", { name: /June 2026/i }));
+    expect(screen.getByRole("button", { name: "2026" })).toBeInTheDocument();
+
+    // Header click toggles year -> month (never opens day view)
+    fireEvent.click(within(header).getByRole("button", { name: /2026/i }));
+    expect(screen.getByRole("button", { name: /^Jun$/i })).toBeInTheDocument();
+    expect(screen.queryByRole("gridcell")).not.toBeInTheDocument();
+  });
+
+  it("derives StaticDatePicker toolbar format from views (#36)", () => {
+    const val = dayjs("2026-06-15");
+
+    const rYear = render(<StaticDatePicker views={["year"]} defaultValue={val} />);
+    expect(rYear.container.querySelector(".MU-NI-toolbarTitle")?.textContent).toBe("2026");
+    rYear.unmount();
+
+    const rMonth = render(<StaticDatePicker views={["month"]} defaultValue={val} />);
+    expect(rMonth.container.querySelector(".MU-NI-toolbarTitle")?.textContent).toBe("June");
+    rMonth.unmount();
+
+    const rYearMonth = render(
+      <StaticDatePicker views={["year", "month"]} openTo="month" defaultValue={val} />
+    );
+    expect(rYearMonth.container.querySelector(".MU-NI-toolbarTitle")?.textContent).toBe(
+      "June 2026"
+    );
+    rYearMonth.unmount();
+
+    const rMonthDay = render(<StaticDatePicker views={["month", "day"]} defaultValue={val} />);
+    expect(rMonthDay.container.querySelector(".MU-NI-toolbarTitle")?.textContent).toBe(
+      "June 15"
+    );
   });
 });
