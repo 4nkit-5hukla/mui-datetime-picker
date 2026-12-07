@@ -119,22 +119,14 @@ export function DateRangeCalendar<TDate = any>(
     }
   };
 
-  const previewStart =
-    activePosition === "start" &&
-    end &&
-    adapter.isValid(end) &&
-    hoverDay &&
-    !adapter.isAfter(adapter.startOfDay(hoverDay), adapter.startOfDay(end))
-      ? hoverDay
-      : start;
-  const previewEnd =
-    activePosition === "end" &&
-    start &&
-    adapter.isValid(start) &&
-    hoverDay &&
-    !adapter.isBefore(adapter.startOfDay(hoverDay), adapter.startOfDay(start))
-      ? hoverDay
-      : end;
+  const validStart =
+    start && adapter.isValid(start) ? adapter.startOfDay(start) : null;
+  const validEnd =
+    end && adapter.isValid(end) ? adapter.startOfDay(end) : null;
+  const [rangeStartDay, rangeEndDay] =
+    validStart && validEnd && adapter.isAfter(validStart, validEnd)
+      ? [validEnd, validStart]
+      : [validStart, validEnd];
 
   const headerIdPrefix = useId();
   const rootRangeRef = useRef<HTMLDivElement | null>(null);
@@ -242,10 +234,49 @@ export function DateRangeCalendar<TDate = any>(
     return null;
   })();
 
+  const validHover =
+    !disabled &&
+    !readOnly &&
+    hoverDay &&
+    adapter.isValid(hoverDay) &&
+    !isDayDisabled(hoverDay)
+      ? adapter.startOfDay(hoverDay)
+      : null;
+
+  let previewRangeStart: TDate | null = null;
+  let previewRangeEnd: TDate | null = null;
+  if (validHover) {
+    if (activePosition === "start") {
+      if (validEnd && !adapter.isAfter(validHover, validEnd)) {
+        previewRangeStart = validHover;
+        previewRangeEnd = validEnd;
+      } else {
+        previewRangeStart = validHover;
+        previewRangeEnd = validHover;
+      }
+    } else if (validStart && !adapter.isBefore(validHover, validStart)) {
+      previewRangeStart = validStart;
+      previewRangeEnd = validHover;
+    } else {
+      previewRangeStart = validHover;
+      previewRangeEnd = validHover;
+    }
+  }
+
   return (
     <Stack
       ref={rootRangeRef}
       {...htmlProps}
+      onMouseLeave={(e) => {
+        setHoverDay(null);
+        htmlProps.onMouseLeave?.(e);
+      }}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+          setHoverDay(null);
+        }
+        htmlProps.onBlur?.(e);
+      }}
       direction={{ xs: "column", sm: "row" }}
       divider={<Divider orientation="vertical" flexItem />}
       className={joinPickerClasses(
@@ -339,6 +370,7 @@ export function DateRangeCalendar<TDate = any>(
             <Box
               role="grid"
               aria-labelledby={`${headerIdPrefix}-month-${mIdx}`}
+              onMouseLeave={() => setHoverDay(null)}
               className={joinPickerClasses(
                 pickersClasses.dayCalendar,
                 "MuiDayCalendar-root",
@@ -396,21 +428,53 @@ export function DateRangeCalendar<TDate = any>(
                         );
                       }
                       const dayDisabled = isDayDisabled(day);
+                      const dayStart = adapter.startOfDay(day);
                       const isStart = Boolean(
-                        start && adapter.isSameDay(day, start)
+                        validStart && adapter.isSameDay(dayStart, validStart)
                       );
-                      const isEnd = Boolean(end && adapter.isSameDay(day, end));
+                      const isEnd = Boolean(
+                        validEnd && adapter.isSameDay(dayStart, validEnd)
+                      );
                       const inRange = Boolean(
-                        previewStart &&
-                          previewEnd &&
-                          !adapter.isBefore(
-                            adapter.startOfDay(day),
-                            adapter.startOfDay(previewStart)
-                          ) &&
-                          !adapter.isAfter(
-                            adapter.startOfDay(day),
-                            adapter.startOfDay(previewEnd)
-                          )
+                        rangeStartDay &&
+                          rangeEndDay &&
+                          !adapter.isBefore(dayStart, rangeStartDay) &&
+                          !adapter.isAfter(dayStart, rangeEndDay)
+                      );
+                      const isPreviewing = Boolean(
+                        previewRangeStart &&
+                          previewRangeEnd &&
+                          !adapter.isBefore(dayStart, previewRangeStart) &&
+                          !adapter.isAfter(dayStart, previewRangeEnd)
+                      );
+                      const isPreviewStart = Boolean(
+                        previewRangeStart &&
+                          adapter.isSameDay(dayStart, previewRangeStart)
+                      );
+                      const isPreviewEnd = Boolean(
+                        previewRangeEnd &&
+                          adapter.isSameDay(dayStart, previewRangeEnd)
+                      );
+                      const isStartOfWeek = dIdx === 0;
+                      const isEndOfWeek = dIdx === week.length - 1;
+                      const dayNum = adapter.getDate(day);
+                      const isFirstDayOfMonth = dayNum === 1;
+                      const isLastDayOfMonth =
+                        dayNum === adapter.getDaysInMonth(day);
+                      const isHighlightStart = Boolean(
+                        inRange &&
+                          (isStart || isStartOfWeek || isFirstDayOfMonth)
+                      );
+                      const isHighlightEnd = Boolean(
+                        inRange && (isEnd || isEndOfWeek || isLastDayOfMonth)
+                      );
+                      const isPreviewBandStart = Boolean(
+                        isPreviewing &&
+                          (isPreviewStart || isStartOfWeek || isFirstDayOfMonth)
+                      );
+                      const isPreviewBandEnd = Boolean(
+                        isPreviewing &&
+                          (isPreviewEnd || isEndOfWeek || isLastDayOfMonth)
                       );
                       const dateKey = adapter.format(day, "YYYY-MM-DD");
                       const isTabTarget =
@@ -425,6 +489,13 @@ export function DateRangeCalendar<TDate = any>(
                           isRangeStart={isStart}
                           isRangeEnd={isEnd}
                           inRange={inRange}
+                          isHighlightStart={isHighlightStart}
+                          isHighlightEnd={isHighlightEnd}
+                          isPreviewing={isPreviewing}
+                          isPreviewStart={isPreviewStart}
+                          isPreviewEnd={isPreviewEnd}
+                          isPreviewBandStart={isPreviewBandStart}
+                          isPreviewBandEnd={isPreviewBandEnd}
                           today={adapter.isSameDay(day, today)}
                           outsideCurrentMonth={outside}
                           disabled={dayDisabled}

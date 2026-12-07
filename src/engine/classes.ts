@@ -30,6 +30,9 @@ export interface PickersClasses {
   dayInRange: string;
   dayRangeStart: string;
   dayRangeEnd: string;
+  dayPreview: string;
+  dayPreviewStart: string;
+  dayPreviewEnd: string;
   monthCalendar: string;
   yearCalendar: string;
   clock: string;
@@ -74,6 +77,9 @@ export const pickersClasses: PickersClasses = {
   dayInRange: getPickersUtilityClass("dayInRange"),
   dayRangeStart: getPickersUtilityClass("dayRangeStart"),
   dayRangeEnd: getPickersUtilityClass("dayRangeEnd"),
+  dayPreview: getPickersUtilityClass("dayPreview"),
+  dayPreviewStart: getPickersUtilityClass("dayPreviewStart"),
+  dayPreviewEnd: getPickersUtilityClass("dayPreviewEnd"),
   monthCalendar: getPickersUtilityClass("monthCalendar"),
   yearCalendar: getPickersUtilityClass("yearCalendar"),
   clock: getPickersUtilityClass("clock"),

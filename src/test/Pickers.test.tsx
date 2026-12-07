@@ -835,4 +835,83 @@ describe("mui-datetime-picker components", () => {
       expect(iconBtn).not.toHaveClass("MuiIconButton-colorPrimary");
     });
   });
+
+  it("preserves committed range fill during hover preview, clears on leave/blur, and shades across two calendars (#38)", () => {
+    const rSingle = render(
+      <DateRangeCalendar
+        calendars={1}
+        defaultValue={[dayjs("2026-11-01"), dayjs("2026-11-30")]}
+        classes={{
+          dayInRange: "custom-in-range",
+          dayPreview: "custom-day-preview",
+        }}
+        slotProps={{
+          day: { "data-custom-day": "yes" } as any,
+        }}
+      />
+    );
+
+    // Hover Nov 24 while [Nov 1, Nov 30] is committed (activePosition = "start")
+    const day24 = screen.getByRole("gridcell", { name: "24" });
+    fireEvent.mouseEnter(day24);
+
+    // Every day 1..30 keeps in-range fill & custom class, and 1 / 30 keep selected start/end classes
+    for (let d = 1; d <= 30; d++) {
+      const cell = screen.getByRole("gridcell", { name: String(d) });
+      expect(cell).toHaveClass("MU-NI-dayInRange");
+      expect(cell).toHaveClass("custom-in-range");
+      expect(cell).toHaveAttribute("data-custom-day", "yes");
+      expect(cell.parentElement).toHaveClass("MuiDateRangePickerDay-rangeIntervalDayHighlight");
+
+      if (d < 24) {
+        expect(cell).not.toHaveClass("MU-NI-dayPreview");
+      } else {
+        expect(cell).toHaveClass("MU-NI-dayPreview");
+        expect(cell).toHaveClass("custom-day-preview");
+      }
+    }
+
+    const nov1 = screen.getByRole("gridcell", { name: "1" });
+    const nov30 = screen.getByRole("gridcell", { name: "30" });
+    expect(nov1).toHaveClass("MU-NI-daySelected");
+    expect(nov1).toHaveClass("MU-NI-dayRangeStart");
+    expect(nov30).toHaveClass("MU-NI-daySelected");
+    expect(nov30).toHaveClass("MU-NI-dayRangeEnd");
+    expect(day24).toHaveClass("MU-NI-dayPreviewStart");
+    expect(nov30).toHaveClass("MU-NI-dayPreviewEnd");
+
+    // Mouse leave clears preview while preserving committed range fill
+    fireEvent.mouseLeave(screen.getByRole("grid"));
+    expect(rSingle.container.querySelectorAll(".MU-NI-dayPreview")).toHaveLength(0);
+    expect(screen.getByRole("gridcell", { name: "10" })).toHaveClass("MU-NI-dayInRange");
+
+    // Hover again, then blur clears preview
+    fireEvent.mouseEnter(screen.getByRole("gridcell", { name: "24" }));
+    expect(rSingle.container.querySelectorAll(".MU-NI-dayPreview")).toHaveLength(7);
+    fireEvent.blur(rSingle.container.querySelector(".MU-NI-rangeCalendar")!);
+    expect(rSingle.container.querySelectorAll(".MU-NI-dayPreview")).toHaveLength(0);
+    rSingle.unmount();
+
+    // Two-calendar range spanning Nov 20 - Dec 10 shades symmetrically in both months
+    render(
+      <DateRangeCalendar
+        calendars={2}
+        defaultValue={[dayjs("2026-11-20"), dayjs("2026-12-10")]}
+      />
+    );
+    const grids = screen.getAllByRole("grid");
+    expect(grids).toHaveLength(2);
+
+    expect(within(grids[0]).getByRole("gridcell", { name: "19" })).not.toHaveClass("MU-NI-dayInRange");
+    expect(within(grids[0]).getByRole("gridcell", { name: "20" })).toHaveClass("MU-NI-dayRangeStart");
+    for (let d = 20; d <= 30; d++) {
+      expect(within(grids[0]).getByRole("gridcell", { name: String(d) })).toHaveClass("MU-NI-dayInRange");
+    }
+
+    for (let d = 1; d <= 10; d++) {
+      expect(within(grids[1]).getByRole("gridcell", { name: String(d) })).toHaveClass("MU-NI-dayInRange");
+    }
+    expect(within(grids[1]).getByRole("gridcell", { name: "10" })).toHaveClass("MU-NI-dayRangeEnd");
+    expect(within(grids[1]).getByRole("gridcell", { name: "11" })).not.toHaveClass("MU-NI-dayInRange");
+  });
 });

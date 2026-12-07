@@ -536,3 +536,24 @@ export const HostThemeButtonDefaultsIsolation: Story = {
     );
   },
 };
+
+export const TwoCalendarRangeHoverPreview: Story = {
+  render: () => {
+    const [range, setRange] = useState<[ReturnType<typeof dayjs> | null, ReturnType<typeof dayjs> | null]>([
+      dayjs("2026-11-01"),
+      dayjs("2026-11-30"),
+    ]);
+    return (
+      <Stack spacing={2} alignItems="flex-start">
+        <Typography variant="body2" color="text.secondary">
+          Two-calendar DateRangeCalendar with committed range fill preserved under dashed hover preview (Nov 1–30 selected; hover any day or move outside the grid to clear preview):
+        </Typography>
+        <DateRangeCalendar
+          calendars={2}
+          value={range}
+          onChange={setRange}
+        />
+      </Stack>
+    );
+  },
+};
