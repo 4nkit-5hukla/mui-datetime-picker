@@ -229,11 +229,19 @@ export function PickerShell<TValue = any>({
     return (
       <PickerContext.Provider value={pickerContextValue}>
         <Box
-          className={joinPickerClasses(pickersClasses.root, classes?.root, className)}
+          className={joinPickerClasses(
+            pickersClasses.root,
+            pickersClasses.staticWrapper,
+            "MuiPickerStaticWrapper-root",
+            classes?.root,
+            classes?.staticWrapper,
+            className
+          )}
           sx={[
             {
               display: "inline-block",
               maxWidth: "100%",
+              bgcolor: "background.paper",
             },
             ...(Array.isArray(sx) ? sx : sx ? [sx] : []),
           ]}

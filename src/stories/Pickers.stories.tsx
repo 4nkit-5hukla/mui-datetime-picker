@@ -3,7 +3,7 @@ import dayjs from "dayjs";
 import "dayjs/locale/fr";
 import type { Meta, StoryObj } from "@storybook/react";
 import { createTheme, ThemeProvider } from "@mui/material/styles";
-import { Box, Stack, TextField, Typography } from "@mui/material";
+import { Box, Button, Dialog, Stack, TextField, Typography } from "@mui/material";
 import { AdapterDayjs } from "../adapters/AdapterDayjs";
 import {
   DateCalendar,
@@ -554,6 +554,35 @@ export const TwoCalendarRangeHoverPreview: Story = {
           onChange={setRange}
         />
       </Stack>
+    );
+  },
+};
+
+export const DarkModeStaticRangeInsideDialog: Story = {
+  render: () => {
+    const [open, setOpen] = useState(true);
+    const [range, setRange] = useState<[ReturnType<typeof dayjs> | null, ReturnType<typeof dayjs> | null]>([
+      dayjs("2026-06-10"),
+      dayjs("2026-06-20"),
+    ]);
+    const darkTheme = createTheme({ palette: { mode: "dark" } });
+    return (
+      <ThemeProvider theme={darkTheme}>
+        <Box sx={{ p: 2, bgcolor: "background.default", color: "text.primary", borderRadius: 1 }}>
+          <Button variant="outlined" onClick={() => setOpen(true)}>
+            Open Dark Mode Range Dialog
+          </Button>
+          <Dialog open={open} onClose={() => setOpen(false)} maxWidth="md">
+            <StaticDateRangePicker
+              displayStaticWrapperAs="mobile"
+              value={range}
+              onChange={setRange}
+              slots={{ actionBar: null }}
+              sx={{ bgcolor: "transparent" }}
+            />
+          </Dialog>
+        </Box>
+      </ThemeProvider>
     );
   },
 };

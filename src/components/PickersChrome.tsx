@@ -53,8 +53,6 @@ export function PickersActionBar({
       sx={{
         px: 2,
         py: 1,
-        borderTop: 1,
-        borderColor: "divider",
         justifyContent: "flex-end",
       }}
     >
@@ -281,7 +279,7 @@ export function PickersLayout({
         classes?.layout,
         className
       )}
-      sx={{ bgcolor: "background.paper", overflow: "hidden" }}
+      sx={{ overflow: "hidden" }}
     >
       {toolbar}
       <Box sx={{ display: "flex", flexDirection: "column", flex: 1 }}>
@@ -292,7 +290,7 @@ export function PickersLayout({
           {shortcutsPosition === "right" && shortcuts}
         </Stack>
         {shortcutsPosition === "bottom" && shortcuts}
-        <Divider />
+        {Boolean(actionBar) && <Divider />}
         {actionBar}
       </Box>
     </Stack>

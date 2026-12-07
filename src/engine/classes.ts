@@ -6,6 +6,7 @@ export function getPickersUtilityClass(slot: string): string {
 
 export interface PickersClasses {
   root: string;
+  staticWrapper: string;
   field: string;
   input: string;
   openPickerButton: string;
@@ -53,6 +54,7 @@ export interface PickersClasses {
 
 export const pickersClasses: PickersClasses = {
   root: getPickersUtilityClass("root"),
+  staticWrapper: getPickersUtilityClass("staticWrapper"),
   field: getPickersUtilityClass("field"),
   input: getPickersUtilityClass("input"),
   openPickerButton: getPickersUtilityClass("openPickerButton"),

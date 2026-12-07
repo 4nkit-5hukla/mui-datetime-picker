@@ -13,6 +13,7 @@ import {
   DateRangeCalendar,
   DateRangePicker,
   DateTimePicker,
+  DesktopDatePicker,
   DesktopDateTimePicker,
   DigitalClock,
   LocalizationProvider,
@@ -913,5 +914,53 @@ describe("mui-datetime-picker components", () => {
     }
     expect(within(grids[1]).getByRole("gridcell", { name: "10" })).toHaveClass("MU-NI-dayRangeEnd");
     expect(within(grids[1]).getByRole("gridcell", { name: "11" })).not.toHaveClass("MU-NI-dayInRange");
+  });
+
+  it("keeps PickersLayout transparent in dialogs/popovers, applies background.paper on static wrapper, and omits Divider without action bar (#39)", () => {
+    const darkTheme = createTheme({ palette: { mode: "dark" } });
+
+    // 1. DesktopDatePicker popper layout is transparent and has no divider when action bar is empty
+    const rDesktop = render(
+      <ThemeProvider theme={darkTheme}>
+        <DesktopDatePicker open defaultValue={dayjs("2026-06-15")} />
+      </ThemeProvider>
+    );
+    const desktopLayout = document.body.querySelector(".MuiPopover-root .MU-NI-layout") as HTMLElement;
+    expect(desktopLayout).not.toBeNull();
+    expect(getComputedStyle(desktopLayout).backgroundColor).toBe("rgba(0, 0, 0, 0)");
+    expect(document.body.querySelectorAll(".MuiPopover-root .MuiDivider-root")).toHaveLength(0);
+    rDesktop.unmount();
+
+    // 2. MobileDatePicker dialog layout is transparent even in dark mode
+    const rMobile = render(
+      <ThemeProvider theme={darkTheme}>
+        <MobileDatePicker open defaultValue={dayjs("2026-06-15")} />
+      </ThemeProvider>
+    );
+    const mobileDialog = screen.getByRole("dialog");
+    const mobileLayout = mobileDialog.querySelector(".MU-NI-layout") as HTMLElement;
+    expect(mobileLayout).not.toBeNull();
+    expect(getComputedStyle(mobileLayout).backgroundColor).toBe("rgba(0, 0, 0, 0)");
+    expect(mobileDialog.querySelectorAll(".MuiDivider-root").length).toBeGreaterThanOrEqual(1);
+    rMobile.unmount();
+
+    // 3. StaticDateRangePicker static wrapper has dark palette.background.paper & staticWrapper classes, and slots.actionBar: null renders no hr/MuiDivider below calendars
+    const rStatic = render(
+      <ThemeProvider theme={darkTheme}>
+        <StaticDateRangePicker
+          calendars={1}
+          displayStaticWrapperAs="mobile"
+          defaultValue={[dayjs("2026-06-10"), dayjs("2026-06-15")]}
+          slots={{ actionBar: null }}
+        />
+      </ThemeProvider>
+    );
+    const staticRoot = rStatic.container.querySelector(".MuiPickerStaticWrapper-root") as HTMLElement;
+    expect(staticRoot).not.toBeNull();
+    expect(staticRoot).toHaveClass("MU-NI-staticWrapper");
+    expect(getComputedStyle(staticRoot).backgroundColor).toBe("rgb(18, 18, 18)");
+    const staticLayout = rStatic.container.querySelector(".MU-NI-layout") as HTMLElement;
+    expect(getComputedStyle(staticLayout).backgroundColor).toBe("rgba(0, 0, 0, 0)");
+    expect(rStatic.container.querySelectorAll("hr, .MuiDivider-root")).toHaveLength(0);
   });
 });
